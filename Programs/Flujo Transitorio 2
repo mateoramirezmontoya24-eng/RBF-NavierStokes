@@ -1,0 +1,238 @@
+import numpy as np
+from PDE_pol import *
+from InterpolationRBF_v2 import *
+from Functions import *
+from Graphs import *
+from Tools import *
+from matplotlib.animation import FuncAnimation
+from Functions import *
+
+d = None
+if d is not None:
+    aum = int((d + 1)*(d + 2)/2)
+else:
+    aum = 0
+
+hx = 0.05
+hy = 0.025
+
+hx = 0.4
+hy = 0.4
+
+dt = 0.00001
+
+nt = 5000
+
+h = 2
+L = 2
+
+u0 = -8
+uh = 5
+
+P0 = 5
+PL = 0
+
+rho = 100
+nu = .1
+F = 10
+
+dx = np.arange(0, L + hx, hx)
+dy = np.arange(0, h + hy, hy)
+
+X, Y = np.meshgrid(dx, dy)
+
+X_reshaped = X.reshape(-1, 1)
+Y_reshaped = Y.reshape(-1, 1)
+
+X_data = np.hstack((X_reshaped, Y_reshaped))
+Centers = X_data + [hx/2, hy/2]
+#Interesante. Si se toman los siguientes centros, la simulacion no converge
+#Centers = X_data
+
+n = X_data.shape[0]
+
+PDE = PDE_RBF(poly=d, transit = True, rbf_type="multiquadrics")
+
+boundary_y_idx = []
+boundary_x_0_idx = []
+boundary_x_l_idx = []
+
+
+for i in range(n):
+    if X_data[i][0] == 0:
+        boundary_x_0_idx.append(i)
+
+    if X_data[i][0] == L:
+        boundary_x_l_idx.append(i)
+
+    if X_data[i][1] == 0:
+        boundary_y_idx.append(i)
+
+    if X_data[i][1] == h:
+        boundary_y_idx.append(i)
+
+print(boundary_x_0_idx)
+
+fm = PDE.fmatrix(X_data, Centers)
+fmi = PDE.fmatrix_interpol(X_data, Centers)
+mdx = PDE.first_deriv_matrix_x(X_data, Centers)
+mdy = PDE.first_deriv_matrix_y(X_data, Centers)
+mdxx = PDE.second_deriv_matrix_x(X_data, Centers)
+mdyy = PDE.second_deriv_matrix_y(X_data, Centers)
+mdxxyy = mdxx + mdyy
+
+print("matrix construction check")
+
+U0 = np.zeros(n)
+V0 = np.zeros(n)
+p0 = np.ones(n)
+
+for i in range(n):
+    p0[i] = P0 + ((PL - P0)/L)*X_data[i][0]
+
+
+fig = plt.figure(figsize=(11, 7), dpi=100)
+ax = fig.add_subplot(111, projection='3d')
+
+surf = ax.plot_surface(X, Y, U0.reshape(X.shape), cmap='viridis', rstride=1, cstride=1, linewidth=0, antialiased=False)
+
+# Add color bar
+fig.colorbar(surf, ax=ax, shrink=0.5, aspect=10)
+
+# Add labels and title
+ax.set_xlabel('X-axis')
+ax.set_ylabel('Y-axis')
+ax.set_zlabel('U')
+ax.set_title('Initial Condition')
+
+
+U = []
+U.append(U0.copy())
+
+V = []
+V.append(V0.copy())
+
+P = []
+P.append(p0.copy())
+
+print(P)
+WU = []
+WV = []
+WP = []
+
+u = U0
+v = V0
+p = p0
+
+weightsu = np.linalg.solve(fmi, np.append(u, np.zeros(aum)))
+weightsv = np.linalg.solve(fmi, np.append(v, np.zeros(aum)))
+weightsp = np.linalg.solve(fmi, np.append(p, np.zeros(aum)))
+
+WU.append(weightsu)
+WV.append(weightsv)
+WP.append(weightsp)
+
+for t in range(nt):
+
+    ux = np.matmul(mdx, weightsu)
+    uy = np.matmul(mdy, weightsu)
+    uxxyy = np.matmul(mdxxyy, weightsu)
+
+
+    vx = np.matmul(mdx, weightsv)
+    vy = np.matmul(mdy, weightsv)
+    vxxyy = np.matmul(mdxxyy, weightsv)
+
+    #Solve P
+    AP = mdxx + mdyy
+    bP = -rho*(np.multiply(ux, ux) + 2*np.multiply(uy, vx) + np.multiply(vy, vy))
+
+    #La siguiente linea se debe cambiar si se quiere hacer con polinomios
+    weightsp = np.linalg.solve(AP, bP)
+    p = np.matmul(fm, weightsp)
+
+    ###Aqui se podria cambiar p para poner condiciones de frontera
+    
+    p[boundary_x_0_idx] = P0
+    p[boundary_x_l_idx] = PL
+    
+    weightsp = np.linalg.solve(fm, p)
+    
+    #p[boundary_x_l_idx] = p[boundary_x_0_idx]
+
+    #weightsp = np.linalg.solve(fm, p)
+
+    WP.append(weightsp)
+    P.append(p)
+
+    px = np.matmul(mdx, weightsp)
+    py = np.matmul(mdy, weightsp)
+
+    un = u + dt*(-np.multiply(u, ux) - np.multiply(v, uy) - (1/rho)*px + nu*uxxyy + F)
+    #un = u + dt*(-np.multiply(u, ux) - np.multiply(v, uy) + nu*uxxyy + F)
+    un[boundary_y_idx] = 0
+
+    vn = v + dt*(-np.multiply(u, vx) - np.multiply(v, vy) - (1/rho)*py + nu*vxxyy)
+    #vn = v + dt*(-np.multiply(u, vx) - np.multiply(v, vy) + nu*vxxyy)
+    vn[boundary_y_idx] = 0
+
+
+    un[boundary_x_l_idx] = un[boundary_x_0_idx]
+    vn[boundary_x_l_idx] = vn[boundary_x_0_idx]
+
+
+    u = un.copy()
+    v = vn.copy()
+
+    U.append(u)
+    V.append(v)
+
+    weightsu = np.linalg.solve(fmi, np.append(u, np.zeros(aum)))
+    weightsv = np.linalg.solve(fmi, np.append(v, np.zeros(aum)))
+
+    WU.append(weightsu)
+    WV.append(weightsv)
+
+    print(f"step {t} ended")
+
+print("end calc")
+
+xt = np.arange(0, L + hx/2, hx/2)
+yt = np.arange(0, h + hy/2, hy/2)
+
+XT, YT = np.meshgrid(xt, yt)
+
+XT_reshaped = XT.reshape(-1, 1)
+YT_reshaped = YT.reshape(-1, 1)
+
+XT_data = np.hstack((XT_reshaped, YT_reshaped))
+
+UT = []
+fmT = PDE.fmatrix(XT_data, Centers)
+for w in WU:
+    UT.append(np.matmul(fmT, w))
+
+U = UT
+
+fig.colorbar(surf, ax=ax, shrink=0.5, aspect=10)
+fig, ax = plt.subplots(subplot_kw={'projection': '3d'})
+
+def update(frame, plot):
+    ax.clear()
+    new_u = U[frame].reshape(XT.shape)  # Actualizar la componente horizontal con el tiempo
+    v = np.zeros_like(new_u)
+    surf = ax.plot_surface(XT, YT, new_u,  cmap='viridis', rstride=1, cstride=1, linewidth=0, antialiased=False)
+    ax.set_xlabel('X-axis')
+    ax.set_ylabel('Y-axis')
+    ax.set_zlabel('U')
+    ax.set_zlim(0, 3)
+    ax.set_title('Wave Equation Simulation')
+    return ax,
+
+# Crear la animación
+ani = FuncAnimation(fig, update, frames=nt, fargs=(ax,), interval=10)
+ani.save('animationFT1.gif', writer='imagemagick')
+plt.show()
+
+
+

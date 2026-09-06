@@ -1,0 +1,16 @@
+<cfd_design_studies version="23.0.20221213" user_name="57313">
+ <design_study study_id="68320e06-611c-48a7-b96d-eb631b7145ae" name="NACA 2412 Sim" folder="C:/Desktop/UNIVERSIDADES/EIA/TG/Codes/Interpolation/NACA 2412 Sim" instance_id="id_not_defined">
+  <design name="Design 1" lock_status="false" model_id="NACA 2412.cfdsmt" launcher_type="CP_ASM_INVENTOR_IMPORT">
+   <analysis name="NACA 2412"/>
+  </design>
+  <design name="Design 2" lock_status="false" model_id="NACA 2412.cfdsmt" launcher_type="CP_ASM_INVENTOR_IMPORT">
+   <analysis name="NACA 4412"/>
+  </design>
+  <design name="Design 3" lock_status="false" model_id="NACA 2412.cfdsmt" launcher_type="CP_ASM_INVENTOR_IMPORT">
+   <analysis name="NACA 4415"/>
+  </design>
+  <design name="Design 4" lock_status="false" model_id="NACA 2412.cfdsmt" launcher_type="CP_ASM_INVENTOR_IMPORT">
+   <analysis name="NACA 6412"/>
+  </design>
+ </design_study>
+</cfd_design_studies>

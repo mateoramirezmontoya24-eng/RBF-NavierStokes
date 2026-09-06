@@ -1,0 +1,22 @@
+# Autodesk CFD
+*.cfz
+
+# Videos
+*.avi
+*.mp4
+
+# Virtual environments
+.venv/
+venv/
+
+# Temporary files
+*.tmp
+*.bak
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Windows
+Thumbs.db

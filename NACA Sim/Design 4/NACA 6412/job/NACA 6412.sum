@@ -1,0 +1,126 @@
+﻿ *** CFD Summary File Output ***
+
+ CFD 2023 (2023) [20221213]
+
+ Job Name = NACA 6412   Date created: Mon Oct 14 10:39:50 2024
+
+
+ *** Analysis Information 
+ Steady State is ON
+Turbulent Incompressible Flow is ON2 
+
+ *** Field Variable Results Summary For Iteration 100
+
+
+  Var      Mean          at      Max          at      Min
+ Vx Vel  +6.32741e+00  10853 +5.04537e+02  11474 -4.91713e+02 cm/s
+ Vy Vel  +6.78752e+02  29081 +1.36232e+03  17483 -1.30982e+02 cm/s
+ Vz Vel  +6.08304e+00  12155 +4.44461e+02  16040 -6.17041e+02 cm/s
+ Press  -3.46254e+01    741 +1.14271e+03   3730 -5.83812e+02 dyne/cm^2
+ Temp  +0.00000e+00   2464 +0.00000e+00    828 +0.00000e+00 C
+ TurbK  +1.05186e+04  11457 +1.91911e+05   3781 +1.81700e-07 cm^2/s^2
+ TurbD  +4.73494e+05   3291 +1.00954e+08  32514 +6.86149e-01 cm^2/s^3
+ Scal1  +0.00000e+00   2464 +0.00000e+00    828 +0.00000e+00  
+ PTotl  +2.92962e+02    741 +1.14271e+03   3730 -5.83812e+02 dyne/cm^2
+ EVisc  +6.95103e-02  25339 +1.49048e+01   5668 +0.00000e+00 g/cm-s
+ ECond  +6.87062e-02  35831 +7.61047e+00   5668 +0.00000e+00 W/cm-K
+ Dens  +4.01151e-01   5668 +2.70700e+00    828 +1.20473e-03 g/cm^3
+ Visc  +1.54843e-04   2464 +1.81700e-04   5668 +0.00000e+00 g/cm-s
+ Cond  +3.01753e-01   5668 +2.04000e+00    828 +2.56300e-04 W/cm-K
+ SpecH  +9.88036e-01   2464 +1.00400e+00   5668 +8.96000e-01 J/g-K
+ Emiss  +8.52189e-01   2464 +1.00000e+00   5668 +0.00000e+00  
+ Transmiss  +0.00000e+00      0 +0.00000e+00      0 +0.00000e+00  
+ WRough  +0.00000e+00   2464 +0.00000e+00    828 +0.00000e+00 cm
+ SeeBeck  +0.00000e+00      0 +0.00000e+00      0 +0.00000e+00 V/K
+ SHGC  +0.00000e+00      0 +0.00000e+00      0 +0.00000e+00 
+ Ufactor  +0.00000e+00      0 +0.00000e+00      0 +0.00000e+00 
+ GenT  +1.41197e+02   3291 +6.15044e+04   5668 +3.16228e-02 1/s
+
+
+*** Openings ***
+
+
+          *** Inlet 1 ***
+
+  Surface ID = 5
+
+  Node near Minimum X,Y,Z of opening = 4152
+
+  Minimum X,Y,Z of opening = 7.045175, -85.059200, -2.674364
+
+     Mass Flow In             = 15761.2 g/s
+     Volume Flow In          = 1.30827e+07 cm^3/s
+     Reynolds Number         = 753200
+     Inlet Bulk Pressure     = 146.989 dyne/cm^2
+     Inlet Bulk Temperature  = 0 C
+     Inlet Mach Number       = 0.027834
+
+  Total Mass Flow In     = 15761.2 g/s
+
+  Total Vol. Flow In     = 1.30827e+07 cm^3/s
+
+
+         *** Outlet 1 ***
+
+  Surface ID = 7
+
+  Node near Minimum X,Y,Z of opening = 4541
+
+  Minimum X,Y,Z of opening = 0.944688, 225.056800, -20.170351
+
+     Mass Flow Out            = -15761.8 g/s
+  Volume Flow Out            = -1.30832e+07 cm^3/s
+     Reynolds Number         = 753229
+     Outlet Bulk Pressure    = -0 dyne/cm^2
+     Outlet Bulk Temperature = -0 C
+     Outlet Mach Number      = 0.0265018
+
+  Total Mass Flow Out    = -15761.8 g/s
+
+  Total Vol. Flow Out    = -1.30832e+07 cm^3/s
+
+
+          *** Statistics for Velocity Magnitude ***
+
+  Value Range [cm/s]             Percent Volume
+  0.000000 - 68.148949        3.351211
+  68.148949 - 136.297898        0.027384
+  136.297898 - 204.446847        0.055236
+  204.446847 - 272.595796        0.108386
+  272.595796 - 340.744745        0.107603
+  340.744745 - 408.893694        0.252692
+  408.893694 - 477.042643        0.769413
+  477.042643 - 545.191592        0.987854
+  545.191592 - 613.340541        1.249265
+  613.340541 - 681.489490        1.506096
+  681.489490 - 749.638439        1.457719
+  749.638439 - 817.787388        2.701907
+  817.787388 - 885.936337        3.078871
+  885.936337 - 954.085285        7.289112
+  954.085285 - 1022.234234        28.689231
+  1022.234234 - 1090.383183        17.311385
+  1090.383183 - 1158.532132        12.609649
+  1158.532132 - 1226.681081        11.846904
+  1226.681081 - 1294.830030        5.496453
+  1294.830030 - 1362.978979        1.103629
+Mean Value = 585.309128 , Standard Deviation = 439.038921 
+
+
+*** Sum of Fluid Forces on Walls ***
+   ShearX, PressX =       1378.7    1.0088e+05   dynes
+   ShearY, PressY =   5.5228e+05    5.6758e+05   dynes
+   ShearZ, PressZ =      -729.65        -87215   dynes
+
+*** Analysis Statistics: 
+
+ Input:                4 seconds 
+ Analysis:            89 seconds 
+ Output:               1 seconds 
+ Total:               94 seconds 
+
+ Headnode process dynamic memory 82 Mbytes
+ Computenode process 0 dynamic memory 32 Mbytes
+ Computenode process 1 dynamic memory 32 Mbytes
+ Computenode process 2 dynamic memory 35 Mbytes
+ Computenode process 3 dynamic memory 32 Mbytes
+ 
