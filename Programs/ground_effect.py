@@ -78,8 +78,8 @@ def Sim_GF(NACA, ang, data = False):
     nxut, nxlt, nyut, nylt = NACA_asym_n(x_test, m, p, t)
     nxut = dilatation_y*nxut
     nxlt = dilatation_y*nxlt
-    nyut = dilatation_x*nyut
-    nylt = dilatation_x*nylt
+    nyut = -dilatation_x*nyut  #Perfil invertido, igual que nyu
+    nylt = -dilatation_x*nylt
 
     nyut[-1] = (nyut[-1] + nylt[-1])/2
     nyut[0] = (nyut[0] + nylt[0])/2
@@ -159,8 +159,8 @@ def Sim_GF(NACA, ang, data = False):
     Airfoil = np.array([dilatation_x, dilatation_y])*XY
     Airfoilg = np.array([dilatation_x, dilatation_y])*XY
 
-    hx = 0.6  #1.25
-    hy = 0.4 
+    hx = 0.3  #0.6
+    hy = 0.3  #0.4
 
     d = None
     if d is not None:
@@ -173,20 +173,16 @@ def Sim_GF(NACA, ang, data = False):
 
     eps = 0.0000000001
 
-    u0 = 10
-
-
-    rho = 1.225
-    mu = 1.81e-5
-    Re = 1000
-    u0 = (Re*mu)/(dilatation_x*rho)
-    print(u0)
-    u0 = 0.0074
+    u0 = 1  #Valores adimensionales, el flujo solo depende de Re
+    rho = 1
+    Re = 50  #Con esta malla, Re = 1000 no se resuelve bien
+    mu = rho*u0*dilatation_x/Re
+    tau = 0.02/(rho*u0)  #Estabilizacion de la presion en la continuidad
 
 
 
-    dx = np.arange(0, L + hx, hx)
-    dy = np.arange(0, h + hy, hy)
+    dx = np.arange(0, L + hx/2, hx)
+    dy = np.arange(0, h + hy/2, hy)
 
     X, Y = np.meshgrid(dx, dy)
 
@@ -203,9 +199,7 @@ def Sim_GF(NACA, ang, data = False):
     Xt_Airfoil = vertex[0] + dilatation_x*X_test_af[:]
     Yt_Airfoil = vertex[1] + dilatation_y*Y_test_af[:]
 
-    X_data_around = np.vstack((Airfoil + 0.1*N, Airfoil + 0.2*N, Airfoil + 0.4*N, Airfoil + 0.8*N, Airfoil + 1.6*N))
-
-    #X_data_and_Airfoil = np.vstack((X_data, X_data_around, Airfoil))
+    X_data = dots_around(X_data, Airfoil, N, [0.12, 0.27, 0.45, 0.68], 0.88, h, L)
 
     X_data_and_Airfoil = np.vstack((X_data, Airfoil))
 
@@ -233,7 +227,7 @@ def Sim_GF(NACA, ang, data = False):
 
     #No descartar gaussians y ag = 5
 
-    PDE = PDE_RBF(poly=d, transit = True, rbf_type="multiquadrics", ag = 1)
+    PDE = PDE_RBF(poly=d, transit = True, rbf_type="multiquadrics", am = 0.17)
 
     interior = []
 
@@ -315,9 +309,9 @@ def Sim_GF(NACA, ang, data = False):
     Mxxyy = Mxx + Myy
 
 
-    U0 = np.zeros(n)
-    U0[wallh_idx] = u0
-    U0[inlet_idx] = u0
+    U0 = u0*np.ones(n)  #Se empieza desde el flujo uniforme
+    U0[Airfoil_idx] = 0
+    U0[wall0_idx] = 0
     V0 = np.zeros(n)
     p0 = np.zeros(n)
 
@@ -336,27 +330,27 @@ def Sim_GF(NACA, ang, data = False):
     x0 = np.concatenate((a0, b0, c0))
 
 
-    JF = J_Ground_Effect(M, Mx, My, Mxxyy, x0, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2)
+    JF = J_Ground_Effect(M, Mx, My, Mxxyy, x0, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, Mxcyl, Mycyl, tau)
 
-    F = F_Ground_Effect(M, Mx, My, Mxxyy, x0, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, u0)
+    F = F_Ground_Effect(M, Mx, My, Mxxyy, x0, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, u0, Mxcyl, Mycyl, tau)
 
     a = a0
     b = b0
     c = c0
 
     def F_airf_scipy(x):
-        return F_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, u0)
+        return F_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, u0, Mxcyl, Mycyl, tau)
 
     def JF_airf_scipy(x):
-        return J_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2)
+        return J_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, Mxcyl, Mycyl, tau)
 
 
-    sol = optimize.root(F_airf_scipy, x0, jac=JF_airf_scipy, method='lm', tol = 1e-8)
+    x, Res = newton(F_airf_scipy, JF_airf_scipy, x0)
 
 
-    a = sol.x[:int(len(sol.x)/3)]
-    b = sol.x[int(len(sol.x)/3):int(2*len(sol.x)/3)]
-    c = sol.x[int(2*len(sol.x)/3):]
+    a = x[:int(len(x)/3)]
+    b = x[int(len(x)/3):int(2*len(x)/3)]
+    c = x[int(2*len(x)/3):]
 
 
     weightsu = a
@@ -433,6 +427,10 @@ def Sim_GF(NACA, ang, data = False):
 
     dF = -pxnxdA
 
+    #Esfuerzos viscosos sobre el perfil
+    dF[:, 0] = dF[:, 0] + mu*(2*ux*NXt + (uy + vx)*NYt)*distances_curve
+    dF[:, 1] = dF[:, 1] + mu*((uy + vx)*NXt + 2*vy*NYt)*distances_curve
+
     Airfoil_Force = np.sum(dF, axis=0)
 
 
@@ -451,7 +449,7 @@ def Sim_GF(NACA, ang, data = False):
 
     Cp_airfoil = p_airfoil/(0.5*rho*(u0**2)*chord)
 
-    CL = (0.5 * np.abs(np.dot(Xt_Airfoil, np.roll(Cp_airfoil, 1)) - np.dot(Cp_airfoil, np.roll(Xt_Airfoil, 1))))/chord
+    CL = (0.5 * np.abs(np.dot(Xt_Airfoil, np.roll(Cp_airfoil, 1)) - np.dot(Cp_airfoil, np.roll(Xt_Airfoil, 1))))  #Cp ya esta dividido por la cuerda
 
     """
     Xp = np.vstack((Xt_Airfoil, Cp_airfoil))

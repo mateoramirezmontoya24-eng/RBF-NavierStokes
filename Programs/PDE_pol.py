@@ -278,6 +278,7 @@ class PDE_RBF:
 
         r, dx, dy = self.distances(X, C)
         A = self.second_derivative_rbf(r) * self.ratio(dx, r)**2 + self.first_derivative_rbf(r) * self.ratio(dy**2, r**3)
+        A = np.where(r == 0, self.second_derivative_rbf(r), A) #el limite en r = 0 es f''(0), no 0
 
         if self.poly is None:
             return A
@@ -330,6 +331,7 @@ class PDE_RBF:
 
         r, dx, dy = self.distances(X, C)
         A = self.second_derivative_rbf(r) * self.ratio(dy, r)**2 + self.first_derivative_rbf(r) * self.ratio(dx**2, r**3)
+        A = np.where(r == 0, self.second_derivative_rbf(r), A) #el limite en r = 0 es f''(0), no 0
 
         if self.poly is None:
             return A

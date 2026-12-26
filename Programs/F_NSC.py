@@ -141,7 +141,7 @@ def F_NSC_Cylinder1_pure(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall,
 
     return F
 
-def F_NSC_Cylinder1_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, n1, n2, u0):
+def F_NSC_Cylinder1_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, n1, n2, u0, Mxcyl = None, Mycyl = None, tau = 0):
 
     an = x[:int(len(x)/3)]
     bn = x[int(len(x)/3):int(2*len(x)/3)]
@@ -150,7 +150,7 @@ def F_NSC_Cylinder1_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyyw
     #interior
     v1 = rho*np.multiply(np.matmul(M, an), np.matmul(Mx, an)) + rho*np.multiply(np.matmul(M, bn), np.matmul(My, an)) + np.matmul(Mx, cn) - mu*np.matmul(Mxxyy, an)
     v2 = rho*np.multiply(np.matmul(M, an), np.matmul(Mx, bn)) + rho*np.multiply(np.matmul(M, bn), np.matmul(My, bn)) + np.matmul(My, cn) - mu*np.matmul(Mxxyy, bn)
-    v3 = np.matmul(Mx, an) + np.matmul(My, bn)
+    v3 = np.matmul(Mx, an) + np.matmul(My, bn) - tau*np.matmul(Mxxyy, cn)  #tau estabiliza la presion (Brezzi-Pitkaranta condition)
 
     #wall
     w1 = np.matmul(Mwall, an) - u0
@@ -163,7 +163,7 @@ def F_NSC_Cylinder1_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyyw
     i3 = rho*np.multiply(np.matmul(Minlet, an), np.matmul(Mxinlet, an)) + rho*np.multiply(np.matmul(Minlet, bn), np.matmul(Myinlet, an)) + np.matmul(Mxinlet, cn) - mu*np.matmul(Mxxyyinlet, an)
 
     #outlet
-    o1 = np.matmul(Mxoutlet, an) + np.matmul(Myoutlet, bn)
+    o1 = np.matmul(Mxoutlet, an)  #Con la continuidad completa, u oscila en la salida
     o2 = np.matmul(Moutlet, cn)
     o3 = np.matmul(Mxoutlet, bn)  #May change
 
@@ -171,13 +171,15 @@ def F_NSC_Cylinder1_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyyw
     c1 = np.matmul(Mcyl, an) 
     c2 = np.matmul(Mcyl, bn)
     c3 = mu*(np.multiply(n1, np.matmul(Mxxyycyl, an)) + np.multiply(n2, np.matmul(Mxxyycyl, bn)))
+    if Mxcyl is not None:  #Continuidad sobre el perfil
+        c3 = np.matmul(Mxcyl, an) + np.matmul(Mycyl, bn)
 
 
     F = np.concatenate((v1, v2, v3, w1, w2, w3, i1, i2, i3, o1, o2, o3, c1, c2, c3), axis = 0)
 
     return F
 
-def F_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, n1, n2, u0):
+def F_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, n1, n2, u0, Mxcyl = None, Mycyl = None, tau = 0):
 
     an = x[:int(len(x)/3)]
     bn = x[int(len(x)/3):int(2*len(x)/3)]
@@ -186,7 +188,7 @@ def F_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, M
     #interior
     v1 = rho*np.multiply(np.matmul(M, an), np.matmul(Mx, an)) + rho*np.multiply(np.matmul(M, bn), np.matmul(My, an)) + np.matmul(Mx, cn) - mu*np.matmul(Mxxyy, an)
     v2 = rho*np.multiply(np.matmul(M, an), np.matmul(Mx, bn)) + rho*np.multiply(np.matmul(M, bn), np.matmul(My, bn)) + np.matmul(My, cn) - mu*np.matmul(Mxxyy, bn)
-    v3 = np.matmul(Mx, an) + np.matmul(My, bn)
+    v3 = np.matmul(Mx, an) + np.matmul(My, bn) - tau*np.matmul(Mxxyy, cn)  #tau estabiliza la presion
 
     #wall0
     w01 = np.matmul(Mwall0, an)
@@ -204,7 +206,7 @@ def F_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, M
     i3 = rho*np.multiply(np.matmul(Minlet, an), np.matmul(Mxinlet, an)) + rho*np.multiply(np.matmul(Minlet, bn), np.matmul(Myinlet, an)) + np.matmul(Mxinlet, cn) - mu*np.matmul(Mxxyyinlet, an)
 
     #outlet
-    o1 = np.matmul(Mxoutlet, an) + np.matmul(Myoutlet, bn)
+    o1 = np.matmul(Mxoutlet, an)  #Con la continuidad completa, u oscila en la salida
     o2 = np.matmul(Moutlet, cn)
     o3 = np.matmul(Mxoutlet, bn)  #May change
 
@@ -212,6 +214,8 @@ def F_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, M
     c1 = np.matmul(Mcyl, an) 
     c2 = np.matmul(Mcyl, bn)
     c3 = mu*(np.multiply(n1, np.matmul(Mxxyycyl, an)) + np.multiply(n2, np.matmul(Mxxyycyl, bn)))
+    if Mxcyl is not None:  #Continuidad sobre el perfil
+        c3 = np.matmul(Mxcyl, an) + np.matmul(Mycyl, bn)
 
 
     F = np.concatenate((v1, v2, v3, w01, w02, w03, wh1, wh2, wh3, i1, i2, i3, o1, o2, o3, c1, c2, c3), axis = 0)

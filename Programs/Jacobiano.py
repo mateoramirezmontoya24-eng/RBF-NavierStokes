@@ -201,7 +201,7 @@ def J_Cylinder_pure(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minl
     #wall
     w1 = np.concatenate((Mwall, np.zeros_like(Mwall), np.zeros_like(Mwall)), axis = 1)
     w2 = np.concatenate((np.zeros_like(Mwall), Mwall, np.zeros_like(Mwall)), axis = 1)
-    w3 = np.concatenate((np.zeros_like(Mwall), mu*Mxxyywall, -Mywall), axis = 1)
+    w3 = np.concatenate((np.zeros_like(Mwall), -mu*Mxxyywall, Mywall), axis = 1)
 
     #inlet
     i1 = np.concatenate((Minlet, np.zeros_like(Minlet), np.zeros_like(Minlet)), axis = 1)
@@ -226,7 +226,7 @@ def J_Cylinder_pure(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minl
 
     return Jacobian
 
-def J_Cylinder_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, n1, n2):
+def J_Cylinder_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, n1, n2, Mxcyl = None, Mycyl = None, tau = 0):
 
     an = x[:int(len(x)/3)]
     bn = x[int(len(x)/3):int(2*len(x)/3)]
@@ -235,12 +235,12 @@ def J_Cylinder_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, 
     #interior
     sq1 = np.concatenate((sq11p(M, Mx, My, Mxxyy, an, bn, rho, mu), sq12p(M, My, an, rho), sq13(Mx)), axis = 1)
     sq2 = np.concatenate((sq21p(M, Mx, bn, rho), sq22p(M, Mx, My, Mxxyy, an, bn, rho, mu), sq23(My)), axis = 1)
-    sq3 = np.concatenate((sq31(Mx), sq32(My), sq33(Mx)), axis = 1)
+    sq3 = np.concatenate((sq31(Mx), sq32(My), -tau*Mxxyy), axis = 1)
 
     #wall
     w1 = np.concatenate((Mwall, np.zeros_like(Mwall), np.zeros_like(Mwall)), axis = 1)
     w2 = np.concatenate((np.zeros_like(Mwall), Mwall, np.zeros_like(Mwall)), axis = 1)
-    w3 = np.concatenate((np.zeros_like(Mwall), mu*Mxxyywall, -Mywall), axis = 1)
+    w3 = np.concatenate((np.zeros_like(Mwall), -mu*Mxxyywall, Mywall), axis = 1)
 
     #inlet
     i1 = np.concatenate((Minlet, np.zeros_like(Minlet), np.zeros_like(Minlet)), axis = 1)
@@ -248,7 +248,7 @@ def J_Cylinder_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, 
     i3 = np.concatenate((sq11p(Minlet, Mxinlet, Myinlet, Mxxyyinlet, an, bn, rho, mu), sq12p(Minlet, Myinlet, an, rho), sq13(Mxinlet)), axis = 1)
 
     #outlet
-    o1 = np.concatenate((sq31(Mxoutlet), sq32(Myoutlet), sq33(Mxoutlet)), axis = 1)
+    o1 = np.concatenate((Mxoutlet, np.zeros_like(Moutlet), np.zeros_like(Moutlet)), axis = 1)
     o2 = np.concatenate((np.zeros_like(Moutlet), np.zeros_like(Moutlet), Moutlet), axis = 1)
     o3 = np.concatenate((np.zeros_like(Moutlet), Mxoutlet, np.zeros_like(Moutlet)), axis = 1)
 
@@ -260,12 +260,14 @@ def J_Cylinder_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, 
     c1 = np.concatenate((Mcyl, np.zeros_like(Mcyl), np.zeros_like(Mcyl)), axis = 1)
     c2 = np.concatenate((np.zeros_like(Mcyl), Mcyl, np.zeros_like(Mcyl)), axis = 1)
     c3 = np.concatenate((mu*n1*Mxxyycyl, mu*n2*Mxxyycyl, np.zeros_like(Mxxyycyl)), axis = 1)  #n1, n2, se distribuyen a toda la fila
+    if Mxcyl is not None:  #Continuidad sobre el perfil
+        c3 = np.concatenate((sq31(Mxcyl), sq32(Mycyl), sq33(Mxcyl)), axis = 1)
 
     Jacobian = np.concatenate((sq1, sq2, sq3, w1, w2, w3, i1, i2, i3, o1, o2, o3, c1, c2, c3), axis = 0)
 
     return Jacobian
 
-def J_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, n1, n2):
+def J_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, n1, n2, Mxcyl = None, Mycyl = None, tau = 0):
 
     an = x[:int(len(x)/3)]
     bn = x[int(len(x)/3):int(2*len(x)/3)]
@@ -274,16 +276,16 @@ def J_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, M
     #interior
     sq1 = np.concatenate((sq11p(M, Mx, My, Mxxyy, an, bn, rho, mu), sq12p(M, My, an, rho), sq13(Mx)), axis = 1)
     sq2 = np.concatenate((sq21p(M, Mx, bn, rho), sq22p(M, Mx, My, Mxxyy, an, bn, rho, mu), sq23(My)), axis = 1)
-    sq3 = np.concatenate((sq31(Mx), sq32(My), sq33(Mx)), axis = 1)
+    sq3 = np.concatenate((sq31(Mx), sq32(My), -tau*Mxxyy), axis = 1)
 
     #wall0
     w01 = np.concatenate((Mwall0, np.zeros_like(Mwall0), np.zeros_like(Mwall0)), axis = 1)
     w02 = np.concatenate((np.zeros_like(Mwall0), Mwall0, np.zeros_like(Mwall0)), axis = 1)
-    w03 = np.concatenate((np.zeros_like(Mwall0), mu*Mxxyywall0, -Mywall0), axis = 1)
+    w03 = np.concatenate((np.zeros_like(Mwall0), -mu*Mxxyywall0, Mywall0), axis = 1)
 
     wh1 = np.concatenate((Mwallh, np.zeros_like(Mwallh), np.zeros_like(Mwallh)), axis = 1)
     wh2 = np.concatenate((np.zeros_like(Mwallh), Mwallh, np.zeros_like(Mwallh)), axis = 1)
-    wh3 = np.concatenate((np.zeros_like(Mwallh), mu*Mxxyywallh, -Mywallh), axis = 1)
+    wh3 = np.concatenate((np.zeros_like(Mwallh), -mu*Mxxyywallh, Mywallh), axis = 1)
 
     #inlet
     i1 = np.concatenate((Minlet, np.zeros_like(Minlet), np.zeros_like(Minlet)), axis = 1)
@@ -291,7 +293,7 @@ def J_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, M
     i3 = np.concatenate((sq11p(Minlet, Mxinlet, Myinlet, Mxxyyinlet, an, bn, rho, mu), sq12p(Minlet, Myinlet, an, rho), sq13(Mxinlet)), axis = 1)
 
     #outlet
-    o1 = np.concatenate((sq31(Mxoutlet), sq32(Myoutlet), sq33(Mxoutlet)), axis = 1)
+    o1 = np.concatenate((Mxoutlet, np.zeros_like(Moutlet), np.zeros_like(Moutlet)), axis = 1)
     o2 = np.concatenate((np.zeros_like(Moutlet), np.zeros_like(Moutlet), Moutlet), axis = 1)
     o3 = np.concatenate((np.zeros_like(Moutlet), Mxoutlet, np.zeros_like(Moutlet)), axis = 1)
 
@@ -303,6 +305,8 @@ def J_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, M
     c1 = np.concatenate((Mcyl, np.zeros_like(Mcyl), np.zeros_like(Mcyl)), axis = 1)
     c2 = np.concatenate((np.zeros_like(Mcyl), Mcyl, np.zeros_like(Mcyl)), axis = 1)
     c3 = np.concatenate((mu*n1*Mxxyycyl, mu*n2*Mxxyycyl, np.zeros_like(Mxxyycyl)), axis = 1)  #n1, n2, se distribuyen a toda la fila
+    if Mxcyl is not None:  #Continuidad sobre el perfil
+        c3 = np.concatenate((sq31(Mxcyl), sq32(Mycyl), sq33(Mxcyl)), axis = 1)
 
     Jacobian = np.concatenate((sq1, sq2, sq3, w01, w02, w03, wh1, wh2, wh3, i1, i2, i3, o1, o2, o3, c1, c2, c3), axis = 0)
 
@@ -390,7 +394,7 @@ def J_Cylinder2_pure(M, Mx, My, Mxxyy, an, bn, cn, rho, mu, Mwall, Mywall, Mxxyy
     #wall
     w1 = np.concatenate((Mwall, np.zeros_like(Mwall), np.zeros_like(Mwall)), axis = 1)
     w2 = np.concatenate((np.zeros_like(Mwall), Mwall, np.zeros_like(Mwall)), axis = 1)
-    w3 = np.concatenate((np.zeros_like(Mwall), mu*Mxxyywall, -Mywall), axis = 1)
+    w3 = np.concatenate((np.zeros_like(Mwall), -mu*Mxxyywall, Mywall), axis = 1)
 
     #inlet
     i1 = np.concatenate((Minlet, np.zeros_like(Minlet), np.zeros_like(Minlet)), axis = 1)

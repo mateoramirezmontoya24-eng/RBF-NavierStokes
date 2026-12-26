@@ -37,8 +37,8 @@ def Sim_Ang_NACA(NACA, ang, data = False):
 
     XY = np.hstack((np.vstack((xu, yu)), np.vstack((xlr, ylr))))
 
-    dilatation_x = 4
-    dilatation_y = 4
+    dilatation_x = 2
+    dilatation_y = 2
 
     nxu, nxl, nyu, nyl = NACA_asym_n(x, m, p, t)
     nxu = dilatation_y*nxu
@@ -107,6 +107,10 @@ def Sim_Ang_NACA(NACA, ang, data = False):
 
     N = np.matmul(N, rot_mat)
 
+    norms_N = np.linalg.norm(N, axis=1, keepdims=True)
+
+    N = N / norms_N
+
     NX = N[:, 0]
     NY = N[:, 1]
 
@@ -133,8 +137,8 @@ def Sim_Ang_NACA(NACA, ang, data = False):
     Airfoil = np.array([dilatation_x, dilatation_y])*XY
     Airfoilg = np.array([dilatation_x, dilatation_y])*XY
 
-    hx = 0.5  #2
-    hy = 0.4  #1
+    hx = 0.3  #0.5
+    hy = 0.3  #0.4
 
     d = None
     if d is not None:
@@ -147,13 +151,14 @@ def Sim_Ang_NACA(NACA, ang, data = False):
 
     eps = 0.0000000001
 
-    u0 = 10
+    u0 = 1  #Valores adimensionales, el flujo solo depende de Re
+    rho = 1
+    Re = 50  #Con esta malla, Re = 1000 no se resuelve bien
+    mu = rho*u0*dilatation_x/Re
+    tau = 0.02/(rho*u0)  #Estabilizacion de la presion en la continuidad
 
-    rho = 1.225
-    mu = 1.81e-5
-
-    dx = np.arange(0, L + hx, hx)
-    dy = np.arange(0, h + hy, hy)
+    dx = np.arange(0, L + hx/2, hx)
+    dy = np.arange(0, h + hy/2, hy)
 
     X, Y = np.meshgrid(dx, dy)
 
@@ -170,6 +175,8 @@ def Sim_Ang_NACA(NACA, ang, data = False):
 
     Xt_Airfoil = vertex[0] + dilatation_x*X_test_af[:]
     Yt_Airfoil = vertex[1] + dilatation_y*Y_test_af[:]
+
+    X_data = dots_around(X_data, Airfoil, N, [0.12, 0.27, 0.45, 0.68], 0.88, h, L)
 
     X_data_and_Airfoil = np.vstack((X_data, Airfoil))
 
@@ -192,7 +199,7 @@ def Sim_Ang_NACA(NACA, ang, data = False):
 
     #No descartar gaussians y ag = 5
 
-    PDE = PDE_RBF(poly=d, transit = True, rbf_type="gaussians", ag = 1)
+    PDE = PDE_RBF(poly=d, transit = True, rbf_type="multiquadrics", am = 0.17)
 
     interior = []
 
@@ -233,6 +240,11 @@ def Sim_Ang_NACA(NACA, ang, data = False):
 
     #inlet
     Minlet = PDE.fmatrix(X_data[inlet_idx], Centers)
+    Mxinlet = PDE.first_deriv_matrix_x(X_data[inlet_idx], Centers)
+    Myinlet = PDE.first_deriv_matrix_y(X_data[inlet_idx], Centers)
+    Mxxinlet = PDE.second_deriv_matrix_x(X_data[inlet_idx], Centers)
+    Myyinlet = PDE.second_deriv_matrix_y(X_data[inlet_idx], Centers)
+    Mxxyyinlet = Mxxinlet + Myyinlet
 
     #outlet
     Moutlet = PDE.fmatrix(X_data[outlet_idx], Centers)
@@ -261,9 +273,8 @@ def Sim_Ang_NACA(NACA, ang, data = False):
     Mxxyy = Mxx + Myy
 
 
-    U0 = np.zeros(n)
-    U0[wall_idx] = u0
-    U0[inlet_idx] = u0
+    U0 = u0*np.ones(n)  #Se empieza desde el flujo uniforme
+    U0[Airfoil_idx] = 0
     V0 = np.zeros(n)
     p0 = np.zeros(n)
 
@@ -282,27 +293,27 @@ def Sim_Ang_NACA(NACA, ang, data = False):
     x0 = np.concatenate((a0, b0, c0))
 
 
-    JF = J_Cylinder_pure(M, Mx, My, Mxxyy, x0, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Moutlet, Mxoutlet, Myoutlet, Mxxyyoutlet, Mcyl, Mxxyycyl, N1, N2)
+    JF = J_Cylinder_pure_mod(M, Mx, My, Mxxyy, x0, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, Mxcyl, Mycyl, tau)
 
-    F = F_NSC_Cylinder1_pure(M, Mx, My, Mxxyy, x0, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Moutlet, Mxoutlet, Myoutlet, Mxxyyoutlet, Mcyl, Mxxyycyl, N1, N2, u0)
+    F = F_NSC_Cylinder1_pure_mod(M, Mx, My, Mxxyy, x0, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, u0, Mxcyl, Mycyl, tau)
 
     a = a0
     b = b0
     c = c0
 
     def F_airf_scipy(x):
-        return F_NSC_Cylinder1_pure(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Moutlet, Mxoutlet, Myoutlet, Mxxyyoutlet, Mcyl, Mxxyycyl, N1, N2, u0)
+        return F_NSC_Cylinder1_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, u0, Mxcyl, Mycyl, tau)
 
     def JF_airf_scipy(x):
-        return J_Cylinder_pure(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Moutlet, Mxoutlet, Myoutlet, Mxxyyoutlet, Mcyl, Mxxyycyl, N1, N2)
+        return J_Cylinder_pure_mod(M, Mx, My, Mxxyy, x, rho, mu, Mwall, Mywall, Mxxyywall, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, Mxcyl, Mycyl, tau)
 
 
-    sol = optimize.root(F_airf_scipy, x0, jac=JF_airf_scipy, method='lm', tol = 1e-8)
+    x, Res = newton(F_airf_scipy, JF_airf_scipy, x0)
 
 
-    a = sol.x[:int(len(sol.x)/3)]
-    b = sol.x[int(len(sol.x)/3):int(2*len(sol.x)/3)]
-    c = sol.x[int(2*len(sol.x)/3):]
+    a = x[:int(len(x)/3)]
+    b = x[int(len(x)/3):int(2*len(x)/3)]
+    c = x[int(2*len(x)/3):]
 
 
     weightsu = a
@@ -320,6 +331,17 @@ def Sim_Ang_NACA(NACA, ang, data = False):
     norms_Nt = np.linalg.norm(Nt, axis=1, keepdims=True)
 
     Nt_normalized = Nt / norms_Nt
+
+    NXt = Nt_normalized[:, 0]
+    NYt = Nt_normalized[:, 1]
+
+    fxmat = PDE.first_deriv_matrix_x(curve, Centers)
+    fymat = PDE.first_deriv_matrix_y(curve, Centers)
+
+    ux = np.matmul(fxmat, weightsu)
+    uy = np.matmul(fymat, weightsu)
+    vx = np.matmul(fxmat, weightsv)
+    vy = np.matmul(fymat, weightsv)
 
     p_airfoil = np.matmul(PDE.fmatrix(curve, Centers), weightsp)
 
@@ -343,6 +365,10 @@ def Sim_Ang_NACA(NACA, ang, data = False):
     pxnxdA = np.multiply(dist_curve_dob, pxn)
 
     dF = -pxnxdA
+
+    #Esfuerzos viscosos sobre el perfil
+    dF[:, 0] = dF[:, 0] + mu*(2*ux*NXt + (uy + vx)*NYt)*distances_curve
+    dF[:, 1] = dF[:, 1] + mu*((uy + vx)*NXt + 2*vy*NYt)*distances_curve
 
     Airfoil_Force = np.sum(dF, axis=0)
 
