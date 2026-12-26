@@ -14,7 +14,7 @@ from scipy import optimize
 from scipy.spatial import Delaunay
 from shapely.geometry import Polygon
 
-def Par_ser_NACA(NACA, ang, disp):
+def Par_ser_NACA(NACA, ang, disp, data = False):
 
     x = np.linspace(0, 1, 16)
 
@@ -475,6 +475,9 @@ def Par_ser_NACA(NACA, ang, disp):
 
     plt.show()
 
+    if data:  #Para la web app: devuelve todas las variables de la simulacion
+        return locals()
+
     return 
 
 def save_data_and_plots(naca_code, angs, Lift1, Lift2, Drag1, Drag2):
@@ -530,6 +533,7 @@ def save_data_and_plots(naca_code, angs, Lift1, Lift2, Drag1, Drag2):
     plt.savefig(f"NACA_{naca_code}_resistencia_metodo2_MQ.png")  # Guardar la gráfica
     plt.close()  # Cerrar la gráfica
 
-Par_ser_NACA("2412", 0, "parallel")
+if __name__ == "__main__":
+    Par_ser_NACA("2412", 0, "parallel")
 
-##Quedo muy chevere en paralelo con h/3 y 2h/3 para intentarlo
+    ##Quedo muy chevere en paralelo con h/3 y 2h/3 para intentarlo

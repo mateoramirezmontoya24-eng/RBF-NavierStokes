@@ -1,6 +1,4 @@
 import numpy as np
-import sympy as sp
-import math
 
 class PDE_RBF:
     def __init__(self, rbf_type='tps', poly = None, transit = False, epsilon=1.0, am = 1, at = 2, ag = 1):
@@ -16,38 +14,42 @@ class PDE_RBF:
         self.weights = None
         self.rbf = None
 
+    def distances(self, X, C):
+        #Distancias entre todos los puntos de X y todos los centros de C, sin ciclos
+        dx = X[:, [0]] - C[:, 0]
+        dy = X[:, [1]] - C[:, 1]
+        return np.sqrt(dx**2 + dy**2), dx, dy
+
+    def ratio(self, a, b):
+        #a/b, y 0 donde el punto coincide con el centro (b = 0)
+        return np.divide(a, b, out = np.zeros_like(a), where = b != 0)
+
     def f_rbf(self, r):
         if self.rbf_type == 'multiquadrics':
-            return sp.sqrt(r** 2 + self.am**2)
+            return np.sqrt(r** 2 + self.am**2)
         elif self.rbf_type == 'gaussians':
-            return sp.exp((-r**2)/self.ag)
+            return np.exp((-r**2)/self.ag)
         elif self.rbf_type == 'tps':
-            if r != 0:
-                return r ** (2*self.at) * sp.log(r)
-            else:
-                return 0
+            r0 = np.where(r != 0, r, 1)
+            return np.where(r != 0, r0 ** (2*self.at) * np.log(r0), 0)
         
     def first_derivative_rbf(self, r):
         if self.rbf_type == 'multiquadrics':
-            return r/sp.sqrt(r** 2 + self.am**2)
+            return r/np.sqrt(r** 2 + self.am**2)
         elif self.rbf_type == 'gaussians':
-            return (-2*r*sp.exp((-r**2)/self.ag))/self.ag
+            return (-2*r*np.exp((-r**2)/self.ag))/self.ag
         elif self.rbf_type == 'tps':
-            if r != 0:
-                return r ** (2*self.at - 1) * (2*self.at*sp.log(r) + 1)
-            else:
-                return 0
+            r0 = np.where(r != 0, r, 1)
+            return np.where(r != 0, r0 ** (2*self.at - 1) * (2*self.at*np.log(r0) + 1), 0)
             
     def second_derivative_rbf(self, r):
         if self.rbf_type == 'multiquadrics':
-            return (self.am**2)/(sp.sqrt(r** 2 + self.am**2)**3)
+            return (self.am**2)/(np.sqrt(r** 2 + self.am**2)**3)
         elif self.rbf_type == 'gaussians':
-            return -(2*sp.exp((-r**2)/self.ag)*(self.ag - 2*r**2))/(self.ag**2)
+            return -(2*np.exp((-r**2)/self.ag)*(self.ag - 2*r**2))/(self.ag**2)
         elif self.rbf_type == 'tps':
-            if r != 0:
-                return r ** (2*self.at - 2) * (2*(2*self.at - 1)*self.at*sp.log(r) + 4*self.at - 1)
-            else:
-                return 0 #si at=1, el limite realmente va hacia -inf. Problemas
+            r0 = np.where(r != 0, r, 1) #si at=1, el limite realmente va hacia -inf. Problemas
+            return np.where(r != 0, r0 ** (2*self.at - 2) * (2*(2*self.at - 1)*self.at*np.log(r0) + 4*self.at - 1), 0)
             
     def fit(self, X, C, y):
         self.X = X
@@ -71,13 +73,8 @@ class PDE_RBF:
         N = X.shape[0]
         M = C.shape[0]
 
-        A = np.zeros((N, M))
-
-        for i in range(N):
-            for j in range(M):
-                A[i][j] = self.f_rbf(np.linalg.norm(X[i] - C[j]))
-            
-        A = np.array(A)
+        r, dx, dy = self.distances(X, C)
+        A = self.f_rbf(r)
 
         if self.poly is None:
             return A
@@ -121,13 +118,8 @@ class PDE_RBF:
         N = X.shape[0]
         M = C.shape[0]
 
-        A = np.zeros((N, M))
-
-        for i in range(N):
-            for j in range(M):
-                A[i][j] = self.f_rbf(np.linalg.norm(X[i] - C[j]))
-            
-        A = np.array(A)
+        r, dx, dy = self.distances(X, C)
+        A = self.f_rbf(r)
 
         if self.poly is None:
             return A
@@ -180,22 +172,8 @@ class PDE_RBF:
         N = X.shape[0]
         M = C.shape[0]
 
-        A = np.zeros((N, M))
-
-        for i in range(N):
-            for j in range(M):
-                phi_first_derivative_values = self.first_derivative_rbf(np.linalg.norm(X[i] - C[j]))
-                if np.linalg.norm(X[i] - C[j]) != 0:
-                    r_first_derivative_values = float((self.X[i][index] - self.C[j][index])/np.linalg.norm(self.X[i] - self.C[j]))
-                else:
-                    r_first_derivative_values = 0
-                
-                A[i][j] = phi_first_derivative_values* r_first_derivative_values
-
-        
-        
-
-        A = np.array(A)
+        r, dx, dy = self.distances(X, C)
+        A = self.first_derivative_rbf(r) * self.ratio(dx, r)
 
         if self.poly is None:
             return A
@@ -246,19 +224,8 @@ class PDE_RBF:
         N = X.shape[0]
         M = C.shape[0]
 
-        A = np.zeros((N, M))
-
-        for i in range(N):
-            for j in range(M):
-                phi_first_derivative_values = self.first_derivative_rbf(np.linalg.norm(X[i] - C[j]))
-                if np.linalg.norm(X[i] - C[j]) != 0:
-                    r_first_derivative_values = float((self.X[i][index] - self.C[j][index])/np.linalg.norm(X[i] - C[j]))
-                else:
-                    r_first_derivative_values = 0
-                
-                A[i][j] = phi_first_derivative_values* r_first_derivative_values
-            
-        A = np.array(A)
+        r, dx, dy = self.distances(X, C)
+        A = self.first_derivative_rbf(r) * self.ratio(dy, r)
 
         if self.poly is None:
             return A
@@ -309,23 +276,8 @@ class PDE_RBF:
         N = X.shape[0]
         M = C.shape[0]
 
-        A = np.zeros((N, M))
-
-        for i in range(N):
-            for j in range(M):
-                phi_first_derivative_values = self.first_derivative_rbf(np.linalg.norm(X[i] - C[j]))
-                phi_second_derivative_values = self.second_derivative_rbf(np.linalg.norm(X[i] - C[j]))
-                if np.linalg.norm(X[i] - C[j]) != 0:
-                    r_first_derivative_values = float((self.X[i][index] - self.C[j][index])/np.linalg.norm(X[i] - C[j]))
-                    r_second_derivative_values = float((self.X[i][index + 1] - self.C[j][index + 1])**2/(np.linalg.norm(X[i] - C[j])**3))
-
-                else:
-                    r_first_derivative_values = 0
-                    r_second_derivative_values = 0
-                
-                A[i][j] = phi_second_derivative_values * (r_first_derivative_values**2) + phi_first_derivative_values * r_second_derivative_values
-            
-        A = np.array(A)
+        r, dx, dy = self.distances(X, C)
+        A = self.second_derivative_rbf(r) * self.ratio(dx, r)**2 + self.first_derivative_rbf(r) * self.ratio(dy**2, r**3)
 
         if self.poly is None:
             return A
@@ -376,22 +328,8 @@ class PDE_RBF:
         N = X.shape[0]
         M = C.shape[0]
 
-        A = np.zeros((N, M))
-
-        for i in range(N):
-            for j in range(M):
-                phi_first_derivative_values = self.first_derivative_rbf(np.linalg.norm(X[i] - C[j]))
-                phi_second_derivative_values = self.second_derivative_rbf(np.linalg.norm(X[i] - C[j]))
-                if np.linalg.norm(X[i] - C[j]) != 0:
-                    r_first_derivative_values = float((self.X[i][index] - self.C[j][index])/np.linalg.norm(X[i] - C[j]))
-                    r_second_derivative_values = float((self.X[i][index - 1] - self.C[j][index - 1])**2/(np.linalg.norm(X[i] - C[j])**3))
-                else:
-                    r_first_derivative_values = 0
-                    r_second_derivative_values = 0
-                
-                A[i][j] = phi_second_derivative_values * (r_first_derivative_values**2) + phi_first_derivative_values * r_second_derivative_values
-            
-        A = np.array(A)
+        r, dx, dy = self.distances(X, C)
+        A = self.second_derivative_rbf(r) * self.ratio(dy, r)**2 + self.first_derivative_rbf(r) * self.ratio(dx**2, r**3)
 
         if self.poly is None:
             return A

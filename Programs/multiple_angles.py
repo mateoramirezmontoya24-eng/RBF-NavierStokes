@@ -13,7 +13,7 @@ import pandas as pd
 from scipy import optimize
 from scipy.spatial import Delaunay
 
-def Sim_Ang_NACA(NACA, ang):
+def Sim_Ang_NACA(NACA, ang, data = False):
 
     x = np.linspace(0, 1, 16)
 
@@ -351,6 +351,9 @@ def Sim_Ang_NACA(NACA, ang):
 
     CL = Airfoil_Force[1]/(0.5*rho*(u0**2)*chord)
 
+    if data:  #Para la web app: devuelve todas las variables de la simulacion
+        return locals()
+
     return CD, CL
 
 def save_data_and_plots(naca_code, angs, Lift, Drag):
@@ -384,46 +387,47 @@ def save_data_and_plots(naca_code, angs, Lift, Drag):
     plt.savefig(f"NACA_{naca_code}_resistencia_h0.4.png")  # Guardar la gráfica
     plt.close()  # Cerrar la gráfica
 
-# NACA 2412
-angs = np.arange(-5, 11, 1)
-Lift = []
-Drag = []
-for ang in angs:
-    D, L = Sim_Ang_NACA("2412", ang)
-    Drag.append(D)
-    Lift.append(L)
-    print(f'listo angulo {ang} de NACA 2412')
-save_data_and_plots("2412", angs, Lift, Drag)
+if __name__ == "__main__":
+    # NACA 2412
+    angs = np.arange(-5, 11, 1)
+    Lift = []
+    Drag = []
+    for ang in angs:
+        D, L = Sim_Ang_NACA("2412", ang)
+        Drag.append(D)
+        Lift.append(L)
+        print(f'listo angulo {ang} de NACA 2412')
+    save_data_and_plots("2412", angs, Lift, Drag)
 
-# NACA 4412
-angs = np.arange(0, 15, 1)
-Lift = []
-Drag = []
-for ang in angs:
-    D, L = Sim_Ang_NACA("4412", ang)
-    Drag.append(D)
-    Lift.append(L)
-    print(f'listo angulo {ang} de NACA 4412')
-save_data_and_plots("4412", angs, Lift, Drag)
+    # NACA 4412
+    angs = np.arange(0, 15, 1)
+    Lift = []
+    Drag = []
+    for ang in angs:
+        D, L = Sim_Ang_NACA("4412", ang)
+        Drag.append(D)
+        Lift.append(L)
+        print(f'listo angulo {ang} de NACA 4412')
+    save_data_and_plots("4412", angs, Lift, Drag)
 
-# NACA 4415
-angs = np.arange(-5, 11, 1)
-Lift = []
-Drag = []
-for ang in angs:
-    D, L = Sim_Ang_NACA("4415", ang)
-    Drag.append(D)
-    Lift.append(L)
-    print(f'listo angulo {ang} de NACA 4415')
-save_data_and_plots("4415", angs, Lift, Drag)
+    # NACA 4415
+    angs = np.arange(-5, 11, 1)
+    Lift = []
+    Drag = []
+    for ang in angs:
+        D, L = Sim_Ang_NACA("4415", ang)
+        Drag.append(D)
+        Lift.append(L)
+        print(f'listo angulo {ang} de NACA 4415')
+    save_data_and_plots("4415", angs, Lift, Drag)
 
-# NACA 6412
-angs = np.arange(0, 11, 1)
-Lift = []
-Drag = []
-for ang in angs:
-    D, L = Sim_Ang_NACA("6412", ang)
-    Drag.append(D)
-    Lift.append(L)
-    print(f'listo angulo {ang} de NACA 6412')
-save_data_and_plots("6412", angs, Lift, Drag)
+    # NACA 6412
+    angs = np.arange(0, 11, 1)
+    Lift = []
+    Drag = []
+    for ang in angs:
+        D, L = Sim_Ang_NACA("6412", ang)
+        Drag.append(D)
+        Lift.append(L)
+        print(f'listo angulo {ang} de NACA 6412')
+    save_data_and_plots("6412", angs, Lift, Drag)

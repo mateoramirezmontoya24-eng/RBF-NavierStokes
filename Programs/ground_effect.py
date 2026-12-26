@@ -14,7 +14,7 @@ from scipy import optimize
 from scipy.spatial import Delaunay
 from shapely.geometry import Polygon
 
-def Sim_GF(NACA, ang):
+def Sim_GF(NACA, ang, data = False):
 
     x = np.linspace(0, 1, 16)
 
@@ -511,6 +511,9 @@ def Sim_GF(NACA, ang):
 
     plt.show()
 
+    if data:  #Para la web app: devuelve todas las variables de la simulacion
+        return locals()
+
     return CD, CL, CD1, CL1
 
 def save_data_and_plots(naca_code, angs, Lift1, Lift2, Drag1, Drag2):
@@ -566,8 +569,9 @@ def save_data_and_plots(naca_code, angs, Lift1, Lift2, Drag1, Drag2):
     plt.savefig(f"NACA_{naca_code}_resistencia_metodo2_MQ.png")  # Guardar la gráfica
     plt.close()  # Cerrar la gráfica
 
-Airfs = ["4415"]
+if __name__ == "__main__":
+    Airfs = ["4415"]
 
-for Airf in Airfs:
-    D1, L1, D2, L2 = Sim_GF(Airf, 0)
-    print(F'Drag {Airf} = {D1}, Lift {Airf} = {L1}, Drag {Airf} = {D2}, Drag {Airf} = {L2}')
+    for Airf in Airfs:
+        D1, L1, D2, L2 = Sim_GF(Airf, 0)
+        print(F'Drag {Airf} = {D1}, Lift {Airf} = {L1}, Drag {Airf} = {D2}, Drag {Airf} = {L2}')

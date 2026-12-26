@@ -8,15 +8,36 @@
 # Virtual environments
 .venv/
 venv/
+env/
 
 # Temporary files
 *.tmp
 *.bak
 *.log
+~$*
 
 # Python
 __pycache__/
 *.py[cod]
+.ipynb_checkpoints/
 
-# Windows
+# Files the thesis scripts write into the folder you run them from.
+# Copies you want to keep belong in Media/ or Airfoil_dots/, which are not ignored.
+/airfoil_dots NACA *.xlsx
+/Programs/airfoil_dots NACA *.xlsx
+/NACA_*_datos*.csv
+/Programs/NACA_*_datos*.csv
+/NACA_*_sustentacion*.png
+/NACA_*_resistencia*.png
+/Programs/NACA_*_sustentacion*.png
+/Programs/NACA_*_resistencia*.png
+
+# Secrets
+.env
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
 Thumbs.db
+desktop.ini
