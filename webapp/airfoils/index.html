@@ -14,6 +14,7 @@
   .ghost{width:100%;border:1px solid var(--line);border-radius:999px;padding:10px 16px;font:inherit;font-weight:700;background:#fff;color:var(--ink);cursor:pointer}
   .ghost:disabled{color:var(--muted);cursor:wait}
   [hidden]{display:none!important}
+  .check{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14px;margin-bottom:14px}
   @media (max-width:900px){.wide{height:230px}}
 </style>
 </head>
@@ -34,14 +35,20 @@
         <select id="naca"><option value="2412">NACA 2412</option><option value="4412">NACA 4412</option><option value="4415">NACA 4415</option><option value="6412">NACA 6412</option></select>
         <small>First digit: how curved it is. Last two: how thick, in % of its length.</small></div>
       <div class="ctl"><label for="angle"><span>Angle of attack</span> <output id="angle-out" for="angle"></output></label><input type="range" id="angle" min="-5" max="10" step="1" value="0"></div>
+      <label class="check" id="c-ground" hidden><input type="checkbox" id="ground"> Add the road below</label>
+      <div class="ctl"><label for="re">Reynolds number</label>
+        <select id="re"><option>10</option><option>25</option><option selected>50</option><option>100</option><option>200</option></select>
+        <small>Higher means less friction. 200 needs the finest grid.</small></div>
+      <div class="ctl"><label for="hx">Grid spacing</label>
+        <select id="hx"><option value="0.3" selected>0.30 (about 1,200 points)</option><option value="0.25">0.25 (about 1,700 points)</option><option value="0.2">0.20 (about 2,500 points)</option></select></div>
       <button class="ghost" id="live" type="button">Solve this case live</button>
       <div class="status" id="status" role="status"></div>
-      <small class="note">The results you see were computed beforehand with the same Python code. "Solve live" downloads Python (about 30 MB) and repeats the calculation on your computer. It takes about a minute.</small>
+      <small class="note">Results for Reynolds number 50 and spacing 0.30 were computed beforehand with the same Python code. For anything else, press "Solve live". It downloads Python (about 30 MB) and solves on your computer. That takes about 1 minute with spacing 0.30, 3 with 0.25 and 10 with 0.20, and up to twice as long above Reynolds number 50. Spacing 0.20 also needs about 2.5 GB of memory.</small>
     </form>
     <div class="main" id="main">
       <div class="kpis" id="kpis">
-        <div class="kpi" id="b-cl"><b id="k-cl">–</b><span>lift coefficient</span></div>
-        <div class="kpi" id="b-cd"><b id="k-cd">–</b><span>drag coefficient</span></div>
+        <div class="kpi" id="b-cl"><b id="k-cl">–</b><span id="l-cl">lift coefficient</span></div>
+        <div class="kpi" id="b-cd"><b id="k-cd">–</b><span id="l-cd">drag coefficient</span></div>
         <div class="kpi"><b id="k-n">–</b><span>points in the cloud</span></div>
         <div class="kpi"><b id="k-r">–</b><span>equation error left, compared with the start</span></div>
       </div>
@@ -50,8 +57,8 @@
       <div class="card"><h2>Pressure</h2><div class="plot wide" id="press"></div>
         <p class="note">Pressure coefficient. The small dots are the points of the cloud, where the equations are enforced.</p></div>
       <div class="card" id="sweep-card"><h2>Lift and drag over the angle</h2><div class="plot" id="sweep"></div></div>
-      <p class="note">Good to know: this is a slow, thick, laminar flow (Reynolds number 50) in a channel with a coarse cloud of about 1,150 points, so the numbers are not those of a real wing in air. Compared with an independent finite element solution, lift is off by up to 0.18 and drag comes out 6 to 28 % too low (one airfoil and ground effect).</p>
-      <p class="note" id="n-car">These airfoils are upside down, as on a race car, and a negative angle points the nose down. Negative lift is downforce. At this low Reynolds number, friction in the gap makes the ground reduce the downforce. On a real race car, the ground increases it.</p>
+      <p class="note">Good to know: this is a slow, thick, laminar flow in a channel with a coarse cloud of points, so the numbers are not those of a real wing in air. Compared with an independent finite element solution at Reynolds number 50, lift is off by 0.06 on average (0.30 at worst) and drag is between 2 % too low and 17 % too high.</p>
+      <p class="note" id="n-car">These airfoils are upside down, as on a race car, and a negative angle points the nose down. Negative lift is downforce. The road moves with the air, as seen from the car. At these low Reynolds numbers, friction in the gap makes the road reduce the downforce. On a real race car, the road increases it.</p>
     </div>
   </div>
 </div>
@@ -68,8 +75,9 @@ const ANGLES = {
   ground: range(-12, 0, 2), pair: range(-12, 0, 3), // car wing: nose down
 };
 const angleList = (c, naca) => (c === "angles" ? ANGLES.angles[naca] : ANGLES[c]);
-const values = () => ({ case: $("case").value, naca: $("naca").value, angle: Number($("angle").value), layout: $("case").value === "pair" ? $("layout").value : "" });
-const key = (p) => [p.case, p.layout, p.naca, p.angle].filter((v) => v !== "").join("_");
+const values = () => ({ case: $("case").value, naca: $("naca").value, angle: Number($("angle").value), layout: $("case").value === "pair" ? $("layout").value : "", ground: $("case").value === "pair" && $("ground").checked ? "ground" : "", Re: Number($("re").value), hx: Number($("hx").value) });
+const saved = (p) => p.Re === 50 && p.hx === 0.3;
+const key = (p) => [p.case, p.layout, p.ground, p.naca, p.angle].filter((v) => v !== "").join("_");
 
 const font = { family: "ui-rounded, Nunito, Segoe UI, system-ui, sans-serif", size: 12, color: "#5d6177" };
 const base = { font, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", showlegend: false };
@@ -102,8 +110,11 @@ function draw(d) {
   Plotly.react("press", [
     { type: "contour", x: d.x, y: d.y, z: grid(d.cp, nx), colorscale: PRESSURE, zmin: -lim, zmax: lim, ncontours: 16, contours: { showlines: false }, colorbar: bar, hovertemplate: "Cp %{z:.2f}<extra></extra>" },
     { x: d.cloud[0], y: d.cloud[1], mode: "markers", marker: { size: 2.5, color: "rgba(21,26,54,.45)" }, hoverinfo: "skip" }, ...foils], flowLayout(), cfg);
-  $("b-cl").hidden = $("b-cd").hidden = d.cl === null;
-  if (d.cl !== null) { $("k-cl").textContent = num(d.cl); $("k-cd").textContent = num(d.cd); }
+  const both = (c) => [c].flat().map(num).join(" / ");
+  $("k-cl").textContent = both(d.cl); $("k-cd").textContent = both(d.cd);
+  $("k-cl").style.fontSize = $("k-cd").style.fontSize = Array.isArray(d.cl) ? "17px" : "";
+  const who = d.params.case !== "pair" ? "" : d.params.layout === "parallel" ? " (lower / upper)" : " (front / rear)";
+  $("l-cl").textContent = "lift coefficient" + who; $("l-cd").textContent = "drag coefficient" + who;
   $("k-n").textContent = d.nodes;
   const r = 100 * d.residual;
   $("k-r").textContent = r < 0.001 ? "< 0.001 %" : r.toPrecision(2) + " %";
@@ -111,7 +122,7 @@ function draw(d) {
 
 let summary = null;
 function drawSweep(p) {
-  $("sweep-card").hidden = p.case === "pair";
+  $("sweep-card").hidden = p.case === "pair" || !saved(p);
   if (p.case === "pair" || !summary) return;
   const a = angleList(p.case, p.naca), row = a.map((x) => summary[key({ ...p, angle: x })]);
   const line = (k, name, color, symbol) => ({ x: a, y: row.map((r) => r[k]), name, mode: "lines+markers", line: { color, width: 2 }, marker: { color, symbol, size: a.map((x) => (x === p.angle ? 14 : 8)), line: { color: "#fff", width: 2 } }, hovertemplate: `${name} %{y:.3f}<extra></extra>` });
@@ -123,7 +134,7 @@ function drawSweep(p) {
 
 function syncControls() {
   const p = values(), a = angleList(p.case, p.naca), s = $("angle");
-  $("c-layout").hidden = p.case !== "pair"; $("n-car").hidden = p.case === "angles";
+  $("c-layout").hidden = $("c-ground").hidden = p.case !== "pair"; $("n-car").hidden = p.case === "angles";
   const want = a.reduce((m, x) => (Math.abs(x - p.angle) < Math.abs(m - p.angle) ? x : m));
   s.min = a[0]; s.max = a.at(-1); s.step = a[1] - a[0]; s.value = want;
   $("angle-out").textContent = `${want}°`.replace("-", "−");
@@ -134,6 +145,8 @@ async function show() {
   syncControls();
   const p = values(), mine = ++token;
   if (!live) status("");
+  if (!saved(p)) { $("main").classList.add("loading"); drawSweep(p); return status(`Press "Solve this case live" to see this one.`); }
+  $("main").classList.remove("loading");
   try {
     summary ??= await (await fetch("data/summary.json")).json();
     const res = await fetch(`data/${key(p)}.json`);
@@ -143,7 +156,7 @@ async function show() {
   } catch (e) { if (mine === token && !live) status(e.message, true); }
 }
 $("controls").addEventListener("submit", (e) => e.preventDefault());
-for (const id of ["case", "layout", "naca", "angle"]) $(id).addEventListener("input", show);
+for (const id of ["case", "layout", "ground", "naca", "angle", "re", "hx"]) $(id).addEventListener("input", show);
 
 let py = null;
 $("live").addEventListener("click", async () => {
@@ -155,12 +168,13 @@ $("live").addEventListener("click", async () => {
     py ??= startPython({ bundle: "bundle.json", packages: ["numpy", "scipy"], onStatus: status });
     await py.ready;
     const d = JSON.parse(await py.call("run", JSON.stringify(p)));
-    draw(d);
-    status(`Solved live in ${d.seconds.toFixed(0)} s: ${d.unknowns} unknowns, ${d.steps} solver steps.`);
+    draw(d); drawSweep(p);
+    $("main").classList.remove("loading");
+    status(`Solved live in ${d.seconds.toFixed(0)} s: ${d.unknowns} unknowns.`);
   } catch (e) { py = null; status("The live run didn't work: " + e.message, true); }
   live = false;
   $("controls").querySelectorAll("select, input, button").forEach((el) => (el.disabled = false));
-  $("main").classList.remove("loading");
+  if (saved(p)) $("main").classList.remove("loading");
 });
 show();
 </script>

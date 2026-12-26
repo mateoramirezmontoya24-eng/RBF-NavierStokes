@@ -14,9 +14,9 @@ from scipy import optimize
 from scipy.spatial import Delaunay
 from shapely.geometry import Polygon
 
-def Sim_GF(NACA, ang, data = False):
+def Sim_GF(NACA, ang, data = False, solver = 'lm', Re = 50, hx = 0.3):
 
-    x = np.linspace(0, 1, 16)
+    x = np.linspace(0, 1, round(4.5/hx) + 1)  #16 puntos por lado con hx = 0.3
 
     max_cam = int(NACA[0])
     loc_cam = int(NACA[1])
@@ -159,8 +159,7 @@ def Sim_GF(NACA, ang, data = False):
     Airfoil = np.array([dilatation_x, dilatation_y])*XY
     Airfoilg = np.array([dilatation_x, dilatation_y])*XY
 
-    hx = 0.3  #0.6
-    hy = 0.3  #0.4
+    hy = hx
 
     d = None
     if d is not None:
@@ -175,9 +174,8 @@ def Sim_GF(NACA, ang, data = False):
 
     u0 = 1  #Valores adimensionales, el flujo solo depende de Re
     rho = 1
-    Re = 50  #Con esta malla, Re = 1000 no se resuelve bien
     mu = rho*u0*dilatation_x/Re
-    tau = 0.02/(rho*u0)  #Estabilizacion de la presion en la continuidad
+    tau = 0.02*(hx/0.3)**2/(rho*u0)  #Estabilizacion de la presion en la continuidad
 
 
 
@@ -199,7 +197,7 @@ def Sim_GF(NACA, ang, data = False):
     Xt_Airfoil = vertex[0] + dilatation_x*X_test_af[:]
     Yt_Airfoil = vertex[1] + dilatation_y*Y_test_af[:]
 
-    X_data = dots_around(X_data, Airfoil, N, [0.12, 0.27, 0.45, 0.68], 0.88, h, L)
+    X_data = dots_around(X_data, Airfoil, N, hx, h, L)
 
     X_data_and_Airfoil = np.vstack((X_data, Airfoil))
 
@@ -227,7 +225,7 @@ def Sim_GF(NACA, ang, data = False):
 
     #No descartar gaussians y ag = 5
 
-    PDE = PDE_RBF(poly=d, transit = True, rbf_type="multiquadrics", am = 0.17)
+    PDE = PDE_RBF(poly=d, transit = True, rbf_type="multiquadrics", am = 0.17*hx/0.3)
 
     interior = []
 
@@ -311,7 +309,6 @@ def Sim_GF(NACA, ang, data = False):
 
     U0 = u0*np.ones(n)  #Se empieza desde el flujo uniforme
     U0[Airfoil_idx] = 0
-    U0[wall0_idx] = 0
     V0 = np.zeros(n)
     p0 = np.zeros(n)
 
@@ -345,7 +342,15 @@ def Sim_GF(NACA, ang, data = False):
         return J_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, Mwallh, Mywallh, Mxxyywallh, Minlet, Mxinlet, Myinlet, Mxxyyinlet, Moutlet, Mxoutlet, Myoutlet, Mcyl, Mxxyycyl, N1, N2, Mxcyl, Mycyl, tau)
 
 
-    x, Res = newton(F_airf_scipy, JF_airf_scipy, x0)
+    if solver == 'lm':
+        sol = optimize.root(F_airf_scipy, x0, jac=JF_airf_scipy, method='lm', tol = 1e-8)
+        x = sol.x
+        Res = [np.linalg.norm(F), np.linalg.norm(sol.fun)]
+    else:  #'newton': mismo resultado, mucho mas rapido
+        x = x0
+        for Re_k in ([50, Re] if Re > 50 else [Re]):  #Con Re alto, primero Re = 50 y desde ahi el pedido
+            mu = rho*u0*dilatation_x/Re_k
+            x, Res = newton(F_airf_scipy, JF_airf_scipy, x)
 
 
     a = x[:int(len(x)/3)]
@@ -431,7 +436,9 @@ def Sim_GF(NACA, ang, data = False):
     dF[:, 0] = dF[:, 0] + mu*(2*ux*NXt + (uy + vx)*NYt)*distances_curve
     dF[:, 1] = dF[:, 1] + mu*((uy + vx)*NXt + 2*vy*NYt)*distances_curve
 
-    Airfoil_Force = np.sum(dF, axis=0)
+    #Fuerza con el balance en una caja alrededor del perfil, mas exacta que sumar sobre la superficie
+    box = (np.min(Xt_Airfoil) - 0.6, np.max(Xt_Airfoil) + 0.6, np.min(Yt_Airfoil) - 0.6, np.max(Yt_Airfoil) + 0.6)
+    Airfoil_Force = box_force(PDE, Centers, weightsu, weightsv, weightsp, box, rho, mu)
 
 
     CD = Airfoil_Force[0]/(0.5*rho*(u0**2)*chord)

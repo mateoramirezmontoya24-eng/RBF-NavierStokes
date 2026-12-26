@@ -2,7 +2,7 @@
 
     python webapp/airfoils/precompute.py            # skips the cases that already exist
 
-126 cases, about 4 s each on one core; it uses all but one of your cores.
+166 cases, about 4 s each on one core; it uses all but one of your cores.
 """
 import json
 import os
@@ -25,11 +25,12 @@ def cases():
             yield {"case": "ground", "naca": naca, "angle": a, "layout": ""}
         for layout in ("parallel", "serie"):
             for a in range(-12, 1, 3):
-                yield {"case": "pair", "naca": naca, "angle": a, "layout": layout}
+                for ground in ("", "ground"):
+                    yield {"case": "pair", "naca": naca, "angle": a, "layout": layout, "ground": ground}
 
 
 def name(p):
-    return "_".join(str(p[k]) for k in ("case", "layout", "naca", "angle") if p[k] != "") + ".json"
+    return "_".join(str(p[k]) for k in ("case", "layout", "ground", "naca", "angle") if p.get(k, "") != "") + ".json"
 
 
 def solve(p):

@@ -191,7 +191,7 @@ def F_Ground_Effect(M, Mx, My, Mxxyy, x, rho, mu, Mwall0, Mywall0, Mxxyywall0, M
     v3 = np.matmul(Mx, an) + np.matmul(My, bn) - tau*np.matmul(Mxxyy, cn)  #tau estabiliza la presion
 
     #wall0
-    w01 = np.matmul(Mwall0, an)
+    w01 = np.matmul(Mwall0, an) - u0  #El suelo se mueve con el aire, visto desde el carro
     w02 = np.matmul(Mwall0, bn)
     w03 = np.matmul(Mywall0, cn) - mu*np.matmul(Mxxyywall0, bn)
     

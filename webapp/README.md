@@ -12,6 +12,6 @@ After changing any Python file:
 
     pip install numpy scipy
     python webapp/airfoils/build_bundle.py    # packs the Python code for the browser
-    python webapp/airfoils/precompute.py      # recomputes the 126 saved results; delete airfoils/data/ first
+    python webapp/airfoils/precompute.py      # recomputes the 166 saved results; delete airfoils/data/ first
 
 To update the website, copy `webapp/airfoils/` over `apps/airfoils/` in the website folder.

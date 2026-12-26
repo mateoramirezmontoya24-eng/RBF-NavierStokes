@@ -57,23 +57,56 @@ def interp_error(A, B, norm = "fro"):
     errors = np.array(errors)
     return errors
 
-def dots_around(X_data, Airfoil, N, dist, dmin, h, L):
-    #Anillos de puntos alrededor del perfil, a las distancias dist, siguiendo la normal N.
-    #Quita los puntos de la malla que quedan dentro del perfil o mas cerca que dmin (las fronteras se conservan)
-    def d_min(X, Y):
-        return np.min(np.linalg.norm(X[:, None] - Y, axis=2), axis=1)
+def dots_around(X_data, Airfoil, N, hx, h, L):
+    #Anillos de puntos alrededor del perfil, siguiendo la normal N, junto con los puntos de la malla.
+    #Solo quita los puntos de la malla que quedan dentro del perfil o casi encima de otro punto
+    dist = np.array([0.12, 0.27, 0.45, 0.68])*hx/0.3
+    dmin = 0.1*hx/0.3
+
+    def d_all(X, Y):
+        return np.linalg.norm(X[:, None] - Y, axis=2)
 
     bound = (X_data[:, 0] == 0) | (X_data[:, 0] == L) | (X_data[:, 1] == 0) | (X_data[:, 1] == h)
-    X_new = X_data[bound | (d_min(X_data, Airfoil) > dmin)]
+    X_new = X_data[bound]
+    X_grid = X_data[~bound]
 
     for d in dist:
-        ring = Airfoil + d*N
-        ring = ring[d_min(ring, Airfoil) > 0.9*d]  #Con dos perfiles, los anillos no se cruzan
-        for dot in ring:
-            if d_min(dot[None], X_new)[0] > 0.1:  #Evita puntos casi repetidos
+        for dot in Airfoil + d*N:
+            if np.min(d_all(dot[None], Airfoil)) > 0.9*d and np.min(d_all(dot[None], X_new)) > dmin:
                 X_new = np.vstack((X_new, dot))
 
-    return X_new
+    near = np.argmin(d_all(X_grid, Airfoil), axis=1)
+    out = np.sum((X_grid - Airfoil[near])*N[near], axis=1) > 0  #Fuera del perfil, segun la normal mas cercana
+    out = out & (np.min(d_all(X_grid, Airfoil), axis=1) > dmin) & (np.min(d_all(X_grid, X_new), axis=1) > dmin)
+
+    return np.vstack((X_new, X_grid[out]))
+
+def box_force(PDE, Centers, weightsu, weightsv, weightsp, box, rho, mu, m = 200):
+    #Fuerza sobre lo que hay dentro de la caja (x0, x1, y0, y1): balance de cantidad de movimiento en sus 4 lados
+    x0, x1, y0, y1 = box
+    s = (np.arange(m) + 0.5)/m
+    Force = np.zeros(2)
+
+    for A, B, n1, n2 in [((x0, y0), (x1, y0), 0, -1), ((x1, y0), (x1, y1), 1, 0), ((x1, y1), (x0, y1), 0, 1), ((x0, y1), (x0, y0), -1, 0)]:
+        side = np.array(A) + s[:, None]*(np.array(B) - np.array(A))
+        ds = np.linalg.norm(np.array(B) - np.array(A))/m
+
+        fmat = PDE.fmatrix(side, Centers)
+        fxmat = PDE.first_deriv_matrix_x(side, Centers)
+        fymat = PDE.first_deriv_matrix_y(side, Centers)
+
+        u = np.matmul(fmat, weightsu)
+        v = np.matmul(fmat, weightsv)
+        p = np.matmul(fmat, weightsp)
+        ux = np.matmul(fxmat, weightsu)
+        vy = np.matmul(fymat, weightsv)
+        txy = mu*(np.matmul(fymat, weightsu) + np.matmul(fxmat, weightsv))
+        un = u*n1 + v*n2
+
+        Force[0] = Force[0] + np.sum((-p + 2*mu*ux)*n1 + txy*n2 - rho*u*un)*ds
+        Force[1] = Force[1] + np.sum(txy*n1 + (-p + 2*mu*vy)*n2 - rho*v*un)*ds
+
+    return Force
 
 def newton(F, JF, x0, tol = 1e-8, max_it = 20):
     #Newton, igual que en Airfoil_Flow_Asim_N.py
@@ -81,7 +114,7 @@ def newton(F, JF, x0, tol = 1e-8, max_it = 20):
     Fx = F(x)
     Res = [np.linalg.norm(Fx)]
 
-    while Res[-1] > tol*Res[0] and len(Res) <= max_it:
+    while Res[-1] > tol*Res[0] and Res[-1] < 100*Res[0] and len(Res) <= max_it:  #Para si diverge
         en = np.linalg.solve(JF(x), -Fx)
         x = x + en
         Fx = F(x)

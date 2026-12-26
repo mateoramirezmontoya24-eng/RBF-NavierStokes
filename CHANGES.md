@@ -1,17 +1,18 @@
 # Changes compared with RBF-NavierStokes
 
 This folder is a full copy of your thesis repository. The original folder was not touched.
-Nothing is committed and nothing was pushed.
+I committed and pushed nothing.
 
 ## How to review and accept or reject
 
 Open this folder in VS Code and click the Source Control icon on the left.
 
-The edits come in two steps, so you can judge them separately:
+The edits came in three steps. You already committed steps 1 and 2, so VS Code now shows only step 3:
 
-- **Staged Changes** is step 1: only what the web app needs. The method and the physics are still your thesis.
-- **Changes** is step 2: the solver fixes, plus the new files. Click a file to see old and new side by side.
-- To reject step 2 of a file, use the "Discard Changes" arrow next to it: it goes back to step 1. To accept it, use the "+".
+- Step 1: only what the web app needs.
+- Step 2: the solver fixes.
+- Step 3: what you asked for after your review. It replaces some choices of step 2.
+- To reject a file of step 3, use the "Discard Changes" arrow next to it. To accept it, use the "+".
 - When you are happy, commit. `origin` still points to your GitHub repository, so a push would go there.
 
 In the scripts, wrapping the last lines in `if __name__ == "__main__":` indents them, so they show up as changed.
@@ -62,7 +63,7 @@ Your rules stay. New rules cover the Excel, CSV and PNG files the scripts write 
 | `webapp/airfoils/index.html` | The page |
 | `webapp/airfoils/app.py` | Calls your three functions and turns the solution into data for the page |
 | `webapp/airfoils/build_bundle.py` | Packs the Python files into `bundle.json` for the browser |
-| `webapp/airfoils/precompute.py` | Solves all 126 slider positions and saves them in `data/` |
+| `webapp/airfoils/precompute.py` | Solves all 166 slider positions and saves them in `data/` |
 | `webapp/airfoils/data/`, `bundle.json` | Made by the two scripts above |
 | `webapp/common/` | Style, Python loader and Plotly, copied from your website |
 | `webapp/README.md` | How to try and update the app |
@@ -112,39 +113,63 @@ Check of step 1: with the same solver, the faster code gives the same iteration 
 
 The new arguments `Mxcyl`, `Mycyl` and `tau` are optional. `Coeffs.py` also calls the `_pure_mod` functions. It should still run with the old airfoil condition, but it gets the other fixes, so its numbers will change. I did not rerun it.
 
-## 7. Is it right now?
+# Step 3: after your review
 
-**The equations are solved.** All 126 saved cases converge: the remaining error is below 0.000001 % of the starting one. In the thesis version, 48 to 89 % was left for one airfoil (NACA 2412, first ten angles).
+## 7. What changed
 
-**The flow is close to an independent solution.** I solved 30 of the cases (one airfoil and ground effect) with a separate finite element program, with the same channel and Reynolds number:
+| File | Change |
+|---|---|
+| The three scripts | New arguments: `solver = 'lm'` or `'newton'`, `Re = 50` and `hx = 0.3`. LM is the default, as in your thesis, and takes about 2 minutes per case. Newton takes about 4 s and gives the same result |
+| The three scripts, with Newton | Above Re = 50, they first solve Re = 50 and start from that solution. Without this, fine grids diverged at 100 and 200. `newton` also stops early if the error explodes |
+| `Tools.py`, `dots_around` | **Keeps the grid points near the airfoil**, as you asked. It only drops points inside the airfoil or almost on top of another point |
+| `Tools.py`, new `box_force` | The force comes from the momentum balance on a box around the airfoil. The sum over the surface needs very exact gradients at the wall and gave 30 to 40 % too little drag with the new points |
+| `F_NSC.py`, `w01` in `F_Ground_Effect` | The road moves with the air: u = u0 instead of 0 |
+| `parallel_airfoils.py` | New argument `ground = False`. With `True`, both airfoils move down so the lower one is at h/4, as in `ground_effect.py`. It also returns `CD` and `CL`, one value per airfoil |
+| `hx` | The rings, the points on the airfoil, the shape parameter and `tau` now scale with `hx` |
+| `webapp/` | Reynolds number, grid spacing and road checkbox. 166 saved cases |
 
-- Lift is off by 0.07 on average and by 0.18 at most.
-- Drag is always too low, by 6 to 28 %.
-- Lift now rises smoothly with the angle.
+With `ground = False`, the channel walls also move with the air, as they already did in your script. So the only effect of the road is the smaller distance.
+
+The surface sum is still in the scripts (`dF`), and `CF` and method 2 in `ground_effect.py` still use the surface.
+
+## 8. Is it right now?
+
+**The equations are solved.** All 166 saved cases converge.
+
+**It is close to an independent solution.** I compared 54 cases with a separate finite element program, with the same channel and Reynolds number 50:
+
+- Lift is off by 0.06 on average. The worst case is 0.30, for the front airfoil in series.
+- Drag is between 2 % too low and 17 % too high.
+- Keeping the grid points was the key: before, about 10 to 15 % of the air flowing towards the airfoil was lost in the gap between the grid and the rings.
 
 Some values (this solver / finite elements):
 
 | Case | Lift | Drag |
 |---|---|---|
-| One airfoil, NACA 2412, 0° | 0.06 / 0.04 | 0.56 / 0.73 |
-| One airfoil, NACA 2412, 8° | 0.51 / 0.59 | 0.61 / 0.77 |
-| One airfoil, NACA 4415, 8° | 0.67 / 0.60 | 0.76 / 0.81 |
-| One airfoil, NACA 6412, 8° | 0.65 / 0.67 | 0.60 / 0.79 |
-| Ground, NACA 2412, −4° | 0.12 / 0.14 | 0.61 / 0.83 |
-| Ground, NACA 2412, −8° | -0.17 / -0.21 | 0.66 / 0.89 |
-| Ground, NACA 2412, −12° | -0.38 / -0.56 | 0.73 / 0.97 |
-| Ground, NACA 4415, 0° | 0.42 / 0.46 | 0.72 / 0.84 |
+| One airfoil, NACA 2412, 8° | 0.48 / 0.59 | 0.80 / 0.77 |
+| One airfoil, NACA 4415, 8° | 0.54 / 0.60 | 0.84 / 0.81 |
+| Ground effect, NACA 2412, 0° | 0.21 / 0.19 | 0.78 / 0.74 |
+| Ground effect, NACA 2412, −12° | −0.57 / −0.68 | 0.92 / 0.87 |
+| Parallel with road, NACA 2412, −6°, lower | −0.68 / −0.69 | 1.12 / 0.99 |
+| Parallel with road, NACA 2412, −6°, upper | 0.07 / 0.06 | 1.02 / 0.93 |
+| In series, NACA 4415, −12°, front | −0.65 / −0.85 | 0.94 / 0.86 |
 
-For two airfoils the match is weaker in some cases, so the page doesn't show their coefficients.
+**Reynolds number.** The page offers 10, 25, 50, 100 and 200. Most cases I tried converged. Two at 100 or above with spacing 0.3 did not: NACA 4415 in series at −12° with road (100) and one airfoil at 10° (150). 200 needs spacing 0.2, and even there I tried only a few cases. The page says when a case doesn't converge.
 
-**Downforce near the ground.** Negative lift is downforce. At Reynolds number 50, the ground reduces it instead of increasing it, because friction slows the air in the gap. For NACA 2412 at −8°, the finite element solution gives a lift of −0.59 in the middle of the channel, −0.41 near a road that moves with the air and −0.21 near a road that stands still. Your script uses the last one (`w01` in `F_Ground_Effect` sets u = 0). I did not change that.
+**Why the ground doesn't add downforce here.** NACA 2412 at −8°, lift from other methods:
 
-**What to be careful with.** The results still depend on the shape parameter and on the rings. I chose them by comparing with the finite element solution, so treat that comparison as calibration, not as a blind test. More points near the airfoil did not improve it.
+| Reynolds number | Far from the road | Near a moving road |
+|---|---|---|
+| 50 | −0.59 | −0.41 |
+| 200 | −0.53 | −0.47 |
+| 1000 | −0.41 | −0.40 |
+| No friction (panel method) | −1.22 | −1.53 |
 
-**These results no longer match the tables in your thesis.** The Reynolds number is different and the errors above affected those tables. Step 1 is the version that follows your thesis code.
+Rows 1 to 3 are finite elements in your channel. The last row has no upper wall. So the ground does add downforce once friction stops mattering, which is the case for a real car.
 
-## 8. Found, but not changed
+**These results don't match the tables in your thesis.** The Reynolds number is different and the errors in step 2 affected those tables.
+
+## 9. Found, but not changed
 
 - `J_Channel`, `J_Cylinder`, `J_Cylinder_scipy`, `J_Cylinder2` and `J_Cylinder_scipy2` have the same sign error at the walls. The three cases don't use them.
 - `PDE.py` was not changed or checked for the second derivative error. The three cases don't use it.
-- In `parallel_airfoils.py`, `CD` and `CL` add up both airfoils and include a false segment that joins them. The function doesn't return them.

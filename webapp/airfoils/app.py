@@ -65,7 +65,7 @@ def _count(module, name, t0):
     def wrapped(*args):
         out = original(*args)
         calls[0] += 1
-        _status(f"Solver step {calls[0]}, {time.perf_counter() - t0:.0f} s. A case usually needs 5 steps.")
+        _status(f"Solver step {calls[0]}, {time.perf_counter() - t0:.0f} s. A case usually needs 5 to 12 steps.")
         return out
 
     setattr(module, name, wrapped)
@@ -79,22 +79,25 @@ def _r(a, digits=4):
 def run(params_json):
     p = json.loads(params_json)
     case, naca, ang = p["case"], str(p["naca"]), float(p["angle"])
+    opts = {"data": True, "solver": "newton", "Re": float(p.get("Re", 50)), "hx": float(p.get("hx", 0.3))}
     t0 = time.perf_counter()
     _status("Building the matrices…")
     if case == "angles":
         undo = _count(multiple_angles, "F_NSC_Cylinder1_pure_mod", t0)
-        call = lambda: multiple_angles.Sim_Ang_NACA(naca, ang, data=True)  # noqa: E731
+        call = lambda: multiple_angles.Sim_Ang_NACA(naca, ang, **opts)  # noqa: E731
     elif case == "ground":
         undo = _count(ground_effect, "F_Ground_Effect", t0)
-        call = lambda: ground_effect.Sim_GF(naca, ang, data=True)  # noqa: E731
+        call = lambda: ground_effect.Sim_GF(naca, ang, **opts)  # noqa: E731
     else:
         undo = _count(parallel_airfoils, "F_NSC_Cylinder1_pure_mod", t0)
-        call = lambda: parallel_airfoils.Par_ser_NACA(naca, ang, p["layout"], data=True)  # noqa: E731
+        call = lambda: parallel_airfoils.Par_ser_NACA(naca, ang, p["layout"], ground=bool(p.get("ground")), **opts)  # noqa: E731
     try:
         s = call()
     finally:
         undo()
     seconds = time.perf_counter() - t0
+    if not s["Res"][-1] < 1e-6 * s["Res"][0]:
+        raise RuntimeError("the solver did not converge. Try a finer grid or a lower Reynolds number.")
 
     # Evaluate the RBF solution on a grid for the pictures
     u0, rho = s["u0"], s["rho"]
@@ -103,10 +106,10 @@ def run(params_json):
     phi = s["PDE"].fmatrix(np.column_stack((X.ravel(), Y.ravel())), s["Centers"])
     if case == "pair":
         foils = [(s["Xt_Airfoil1"], s["Yt_Airfoil1"]), (s["Xt_Airfoil2"], s["Yt_Airfoil2"])]
-        cl = cd = None  # the thesis script doesn't return coefficients for two airfoils
+        cl, cd = _r(s["CL"]), _r(s["CD"])  # one value per airfoil
     else:
         foils = [(s["Xt_Airfoil"], s["Yt_Airfoil"])]
-        # method 1: pressure and friction added up along the airfoil, with sign
+        # method 1: the total force with its sign
         cl, cd = float(s.get("CL1", s["CL"])), float(s.get("CD1", s["CD"]))
     return json.dumps({
         "params": p, "seconds": round(seconds, 1), "nodes": int(s["n"]), "unknowns": int(3 * s["n"]),
