@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airfoils in a meshless flow · Mateo Ramírez</title>
+<meta name="description" content="Flow around airfoils solved with radial basis functions, from my bachelor thesis. Runs in your browser.">
+<link rel="icon" href="../../assets/avatar.jpg">
+<link rel="stylesheet" href="../common/app.css">
+<script src="../common/plotly.min.js"></script>
+<style>
+  .wide{height:330px}
+  .kpis,.main>*,.layout>*{min-width:0}
+  .ghost{width:100%;border:1px solid var(--line);border-radius:999px;padding:10px 16px;font:inherit;font-weight:700;background:#fff;color:var(--ink);cursor:pointer}
+  .ghost:disabled{color:var(--muted);cursor:wait}
+  [hidden]{display:none!important}
+  @media (max-width:900px){.wide{height:230px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><b>✈️ Airfoils in a meshless flow</b><a class="back" href="../../index.html#apps">← Back to my page</a></div></header>
+<div class="kerb"></div>
+<div class="wrap">
+  <h1>Air around a wing, without a mesh</h1>
+  <p class="lead">My bachelor thesis solved the Navier-Stokes equations with radial basis functions: no mesh, just a cloud of points. Pick one of three cases and play with it.</p>
+  <div class="layout">
+    <form class="card controls" id="controls">
+      <h2>Case</h2>
+      <div class="ctl"><label for="case">What to simulate</label>
+        <select id="case"><option value="angles">One airfoil, different angles</option><option value="ground">Ground effect (upside down, near the road)</option><option value="pair">Two airfoils together (upside down)</option></select></div>
+      <div class="ctl" id="c-layout" hidden><label for="layout">Arrangement</label>
+        <select id="layout"><option value="parallel">Parallel (one above the other)</option><option value="serie">In series (one behind the other)</option></select></div>
+      <div class="ctl"><label for="naca">Airfoil</label>
+        <select id="naca"><option value="2412">NACA 2412</option><option value="4412">NACA 4412</option><option value="4415">NACA 4415</option><option value="6412">NACA 6412</option></select>
+        <small>First digit: how curved it is. Last two: how thick, in % of its length.</small></div>
+      <div class="ctl"><label for="angle"><span>Angle of attack</span> <output id="angle-out" for="angle"></output></label><input type="range" id="angle" min="-5" max="10" step="1" value="0"></div>
+      <button class="ghost" id="live" type="button">Solve this case live</button>
+      <div class="status" id="status" role="status"></div>
+      <small class="note">The results you see were computed beforehand with the same Python code. "Solve live" downloads Python (about 30 MB) and repeats the calculation on your computer. It takes about a minute.</small>
+    </form>
+    <div class="main" id="main">
+      <div class="kpis" id="kpis">
+        <div class="kpi" id="b-cl"><b id="k-cl">–</b><span>lift coefficient</span></div>
+        <div class="kpi" id="b-cd"><b id="k-cd">–</b><span>drag coefficient</span></div>
+        <div class="kpi"><b id="k-n">–</b><span>points in the cloud</span></div>
+        <div class="kpi"><b id="k-r">–</b><span>equation error left, compared with the start</span></div>
+      </div>
+      <div class="card"><h2>Speed and direction</h2><div class="plot wide" id="speed"></div>
+        <p class="note">Color is the speed relative to the incoming air (1 = same speed). Arrows show the direction. Air enters from the left.</p></div>
+      <div class="card"><h2>Pressure</h2><div class="plot wide" id="press"></div>
+        <p class="note">Pressure coefficient. The small dots are the points of the cloud, where the equations are enforced.</p></div>
+      <div class="card" id="sweep-card"><h2>Lift and drag over the angle</h2><div class="plot" id="sweep"></div></div>
+      <p class="note">Good to know: this is a slow, thick, laminar flow (Reynolds number 50) in a channel with a coarse cloud of about 1,150 points, so the numbers are not those of a real wing in air. Compared with an independent finite element solution, lift is off by up to 0.18 and drag comes out 6 to 28 % too low (one airfoil and ground effect).</p>
+      <p class="note" id="n-car">These airfoils are upside down, as on a race car, and a negative angle points the nose down. Negative lift is downforce. At this low Reynolds number, friction in the gap makes the ground reduce the downforce. On a real race car, the ground increases it.</p>
+    </div>
+  </div>
+</div>
+<footer>Solver: my bachelor thesis code (NumPy + SciPy). Live mode runs on <a href="https://pyodide.org">Pyodide</a>.</footer>
+
+<script type="module">
+import { startPython, RAMP_SCALE } from "../common/python.js";
+const $ = (id) => document.getElementById(id);
+const status = (t, err) => { $("status").textContent = t; $("status").className = "status" + (err ? " err" : ""); };
+// Angles that were computed beforehand (see precompute.py)
+const range = (a, b, s = 1) => Array.from({ length: (b - a) / s + 1 }, (_, i) => a + i * s);
+const ANGLES = {
+  angles: { 2412: range(-5, 10), 4412: range(0, 14), 4415: range(-5, 10), 6412: range(0, 10) },
+  ground: range(-12, 0, 2), pair: range(-12, 0, 3), // car wing: nose down
+};
+const angleList = (c, naca) => (c === "angles" ? ANGLES.angles[naca] : ANGLES[c]);
+const values = () => ({ case: $("case").value, naca: $("naca").value, angle: Number($("angle").value), layout: $("case").value === "pair" ? $("layout").value : "" });
+const key = (p) => [p.case, p.layout, p.naca, p.angle].filter((v) => v !== "").join("_");
+
+const font = { family: "ui-rounded, Nunito, Segoe UI, system-ui, sans-serif", size: 12, color: "#5d6177" };
+const base = { font, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", showlegend: false };
+const cfg = { displayModeBar: false, responsive: true };
+const flowLayout = () => ({ ...base, margin: { l: 34, r: 10, t: 6, b: 30 }, dragmode: false,
+  xaxis: { range: [0, 15], constrain: "domain", showgrid: false, zeroline: false, fixedrange: true },
+  yaxis: { range: [0, 6], scaleanchor: "x", constrain: "domain", showgrid: false, zeroline: false, fixedrange: true } });
+const PRESSURE = [[0, "#1757ac"], [0.25, "#8fbcec"], [0.5, "#f0efec"], [0.75, "#f0a3a0"], [1, "#b3262a"]];
+const grid = (a, nx) => { const o = []; for (let i = 0; i < a.length; i += nx) o.push(a.slice(i, i + nx)); return o; };
+const quantile = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(q * (s.length - 1))]; };
+const num = (x) => (Math.abs(x) >= 0.01 || x === 0 ? x.toFixed(3) : x.toPrecision(2)).replace("-", "−");
+
+function draw(d) {
+  const nx = d.x.length, speed = d.u.map((u, i) => Math.hypot(u, d.v[i]));
+  const foils = d.foils.map(([x, y]) => ({ x: [...x, x[0]], y: [...y, y[0]], mode: "lines", fill: "toself", fillcolor: "#fff", line: { color: "#151a36", width: 2 }, hoverinfo: "skip" }));
+  const ax = [], ay = [];
+  for (let j = 0; j < d.y.length; j += 2) for (let i = 0; i < nx; i += 2) {
+    const k = j * nx + i, s = speed[k];
+    if (s < 0.02) continue;
+    const L = 0.42 * Math.min(1, 0.35 + 0.65 * s), c = d.u[k] / s, n = d.v[k] / s;
+    const x1 = d.x[i] + L * c / 2, y1 = d.y[j] + L * n / 2, h = 0.13;
+    ax.push(d.x[i] - L * c / 2, x1, null, x1 - h * (c + 0.6 * n), x1, x1 - h * (c - 0.6 * n), null);
+    ay.push(d.y[j] - L * n / 2, y1, null, y1 - h * (n - 0.6 * c), y1, y1 - h * (n + 0.6 * c), null);
+  }
+  const bar = { thickness: 10, outlinewidth: 0 };
+  Plotly.react("speed", [
+    { type: "contour", x: d.x, y: d.y, z: grid(speed, nx), colorscale: RAMP_SCALE, zmin: 0, zmax: Math.max(1, quantile(speed, 0.99)), autocontour: true, ncontours: 16, contours: { showlines: false }, colorbar: bar, hovertemplate: "speed %{z:.2f}<extra></extra>" },
+    { x: ax, y: ay, mode: "lines", line: { color: "rgba(21,26,54,.75)", width: 1 }, hoverinfo: "skip" }, ...foils], flowLayout(), cfg);
+  const lim = Math.max(quantile(d.cp.map(Math.abs), 0.99), 1e-6);
+  Plotly.react("press", [
+    { type: "contour", x: d.x, y: d.y, z: grid(d.cp, nx), colorscale: PRESSURE, zmin: -lim, zmax: lim, ncontours: 16, contours: { showlines: false }, colorbar: bar, hovertemplate: "Cp %{z:.2f}<extra></extra>" },
+    { x: d.cloud[0], y: d.cloud[1], mode: "markers", marker: { size: 2.5, color: "rgba(21,26,54,.45)" }, hoverinfo: "skip" }, ...foils], flowLayout(), cfg);
+  $("b-cl").hidden = $("b-cd").hidden = d.cl === null;
+  if (d.cl !== null) { $("k-cl").textContent = num(d.cl); $("k-cd").textContent = num(d.cd); }
+  $("k-n").textContent = d.nodes;
+  const r = 100 * d.residual;
+  $("k-r").textContent = r < 0.001 ? "< 0.001 %" : r.toPrecision(2) + " %";
+}
+
+let summary = null;
+function drawSweep(p) {
+  $("sweep-card").hidden = p.case === "pair";
+  if (p.case === "pair" || !summary) return;
+  const a = angleList(p.case, p.naca), row = a.map((x) => summary[key({ ...p, angle: x })]);
+  const line = (k, name, color, symbol) => ({ x: a, y: row.map((r) => r[k]), name, mode: "lines+markers", line: { color, width: 2 }, marker: { color, symbol, size: a.map((x) => (x === p.angle ? 14 : 8)), line: { color: "#fff", width: 2 } }, hovertemplate: `${name} %{y:.3f}<extra></extra>` });
+  Plotly.react("sweep", [line("cl", "lift", "#2370cd", "circle"), line("cd", "drag", "#e5383b", "square")],
+    { ...base, showlegend: true, legend: { orientation: "h", y: 1.12 }, margin: { l: 56, r: 14, t: 8, b: 42 }, hovermode: "x unified",
+      xaxis: { title: { text: "angle of attack (degrees)" }, gridcolor: "#ece3d2", zeroline: false, fixedrange: true, dtick: p.case === "angles" ? 1 : 2 },
+      yaxis: { title: { text: "coefficient" }, gridcolor: "#ece3d2", zerolinecolor: "#c9bfa9", fixedrange: true } }, cfg);
+}
+
+function syncControls() {
+  const p = values(), a = angleList(p.case, p.naca), s = $("angle");
+  $("c-layout").hidden = p.case !== "pair"; $("n-car").hidden = p.case === "angles";
+  const want = a.reduce((m, x) => (Math.abs(x - p.angle) < Math.abs(m - p.angle) ? x : m));
+  s.min = a[0]; s.max = a.at(-1); s.step = a[1] - a[0]; s.value = want;
+  $("angle-out").textContent = `${want}°`.replace("-", "−");
+}
+
+let token = 0, live = false;
+async function show() {
+  syncControls();
+  const p = values(), mine = ++token;
+  if (!live) status("");
+  try {
+    summary ??= await (await fetch("data/summary.json")).json();
+    const res = await fetch(`data/${key(p)}.json`);
+    if (!res.ok) throw new Error("This case could not be loaded.");
+    const d = await res.json();
+    if (mine === token) { draw(d); drawSweep(p); }
+  } catch (e) { if (mine === token && !live) status(e.message, true); }
+}
+$("controls").addEventListener("submit", (e) => e.preventDefault());
+for (const id of ["case", "layout", "naca", "angle"]) $(id).addEventListener("input", show);
+
+let py = null;
+$("live").addEventListener("click", async () => {
+  const p = values();
+  live = true;
+  $("controls").querySelectorAll("select, input, button").forEach((el) => (el.disabled = true));
+  $("main").classList.add("loading");
+  try {
+    py ??= startPython({ bundle: "bundle.json", packages: ["numpy", "scipy"], onStatus: status });
+    await py.ready;
+    const d = JSON.parse(await py.call("run", JSON.stringify(p)));
+    draw(d);
+    status(`Solved live in ${d.seconds.toFixed(0)} s: ${d.unknowns} unknowns, ${d.steps} solver steps.`);
+  } catch (e) { py = null; status("The live run didn't work: " + e.message, true); }
+  live = false;
+  $("controls").querySelectorAll("select, input, button").forEach((el) => (el.disabled = false));
+  $("main").classList.remove("loading");
+});
+show();
+</script>
+</body>
+</html>
